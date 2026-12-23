@@ -142,3 +142,11 @@ Accueil : navigation textuelle sans barrette opaque, repère actif champagne, lo
 Guide TV : écran sombre dédié avec colonnes chaîne, programme courant (horaire et progression) et programme suivant. Le mode démonstration est explicitement fictif ; aucun horaire réel n'est simulé. Réglages : écran harmonisé avec descriptions et état des options. Les formulaires d'import et de source restent des dialogues natifs, avec la police Manrope du thème. Lecteur : commandes et titre sur dégradé inférieur, disparition automatique conservée. Navigation directionnelle et redirections officielles inchangées en principe, à valider sur matériel.
 
 Aucune modification de la politique des flux autorisés, aucune chaîne native supplémentaire.
+
+## V1.1 — Finitions cinéma et confort de navigation
+
+Nouvelle illustration cinéma originale (Paris nocturne, 1672×941), prioritaire comme fond de démonstration TF1/TMC et fallback pour la catégorie cinéma ; elle ne représente pas un programme diffusé. Les logos restent colorés, le focus reprend une teinte discrète de chaque chaîne avec un filet champagne ; le repère demeure visible quand le focus quitte le carrousel. Apparition légère du titre à chaque changement de programme, boutons ivoire, icône de favori vectorielle, surfaces de guide et réglages harmonisées.
+
+Le synopsis est affiché lorsque le guide XMLTV autorisé fournit un champ desc (limité à 512 caractères à l'import et deux lignes à l'écran). Les programmes fictifs restent explicitement marqués. La dernière chaîne ouverte est mémorisée localement et présélectionnée au prochain démarrage, sans lancer automatiquement un service. Le réglage des transitions cinématographiques permet de supprimer le mouvement du fond et de réduire les animations principales. Le choix du service de diffusion reprend le design de l'application ; le lecteur natif affiche son mode (direct si Media3 l'indique, sinon lecture intégrée) et la résolution verticale lorsqu'elle est connue.
+
+Les mêmes règles d'autorisation des flux s'appliquent ; aucune nouvelle URL de diffusion n'est fournie. Les tests sur le Stick restent nécessaires.
