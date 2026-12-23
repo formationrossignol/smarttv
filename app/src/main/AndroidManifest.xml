@@ -12,7 +12,7 @@
         <package android:name="tv.molotov.app"/>
     </queries>
     <application android:label="Antenne.tv" android:theme="@style/AppTheme"
-        android:banner="@drawable/tv_banner" android:icon="@drawable/tv_icon"
+        android:banner="@mipmap/tv_banner" android:icon="@mipmap/tv_icon"
         android:allowBackup="false" android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape">
             <intent-filter>

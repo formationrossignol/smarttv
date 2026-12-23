@@ -150,3 +150,7 @@ Nouvelle illustration cinéma originale (Paris nocturne, 1672×941), prioritaire
 Le synopsis est affiché lorsque le guide XMLTV autorisé fournit un champ desc (limité à 512 caractères à l'import et deux lignes à l'écran). Les programmes fictifs restent explicitement marqués. La dernière chaîne ouverte est mémorisée localement et présélectionnée au prochain démarrage, sans lancer automatiquement un service. Le réglage des transitions cinématographiques permet de supprimer le mouvement du fond et de réduire les animations principales. Le choix du service de diffusion reprend le design de l'application ; le lecteur natif affiche son mode (direct si Media3 l'indique, sinon lecture intégrée) et la résolution verticale lorsqu'elle est connue.
 
 Les mêmes règles d'autorisation des flux s'appliquent ; aucune nouvelle URL de diffusion n'est fournie. Les tests sur le Stick restent nécessaires.
+
+## V1.1.1 — Identité Android TV
+
+Icône carrée « A. » ivoire et or champagne, avec couches adaptatives pour Android 8+ ; bannière 16:9 portant le nom complet Antenne.tv. Les variantes raster xhdpi et xxxhdpi sont incluses. Le manifeste désigne les nouvelles ressources mipmap. Aucun changement de fonctionnalité ou de source de diffusion.
