@@ -24,6 +24,8 @@ jobs:
           java -cp /tmp/antenne-tests fr.antenne.poc.SourceTest
           java -cp /tmp/antenne-tests fr.antenne.poc.CatalogTest
           java -cp /tmp/antenne-tests fr.antenne.poc.GuideTest
+      - name: Validate macOS deploy script (simulated)
+        run: bash tests/deploy-mac-test.sh
       - name: Install Android SDK
         uses: android-actions/setup-android@v4
         with:

@@ -90,3 +90,47 @@ Les tests du SDK indépendant valident la lecture de catégories XMLTV et leur c
 ## V0.10 — Accueil épuré
 
 Le carrousel est immédiatement intégré au fond : suppression du titre « Chaînes », du compteur et de la ligne séparatrice sur l'accueil et dans Favoris. Le statut technique, le titre de la source et la commande plein écran restent visibles en lecture native. Les messages ponctuels des réglages et des redirections officielles sont désormais affichés sous forme de notifications brèves à l'écran lorsque la barre de lecture est masquée.
+
+## Déploiement automatique sur macOS
+
+Le script [scripts/deploy-mac.sh](scripts/deploy-mac.sh) récupère le dernier APK issu d'un push réussi sur main, l'installe via ADB puis lance Antenne.tv. Il ne recompile pas le projet. Il ne supprime jamais l'application ni ses données automatiquement.
+
+### Sur le Mac (émulateur)
+
+1. Installer [Android Studio](https://developer.android.com/studio), ouvrir Device Manager puis créer un profil TV nommé `AntenneTV` : choisir une image Android TV/Google TV compatible avec le processeur du Mac et de niveau API 29 minimum. Installer Android Emulator, Platform Tools et, pour la signature locale, Build Tools 35.0.0 et un JDK 17. La disponibilité d'une image TV compatible dépend du SDK et de l'architecture (Apple Silicon ou Intel) ; si aucune image ne convient, utiliser le Stick physique. Le script ne télécharge pas d'image système ni n'accepte les licences à votre place.
+2. Exécuter :
+
+```bash
+git clone https://github.com/formationrossignol/smarttv.git
+cd smarttv
+bash scripts/deploy-mac.sh --setup --avd AntenneTV
+```
+
+`--setup` installe gh et ADB manquants si Homebrew est déjà installé ([brew.sh](https://brew.sh/)). La première connexion GitHub peut demander une confirmation dans le navigateur. Les fois suivantes, `bash scripts/deploy-mac.sh --avd AntenneTV` suffit. L'émulateur déjà actif est réutilisé.
+
+### Sur le Xiaomi TV Stick
+
+Le Mac et le Stick doivent être sur le même réseau de confiance. Activer les options développeur et le débogage ADB sur le Stick. Si son système propose le débogage sans fil avec appairage, noter les ports de connexion et d'appairage affichés (ils sont différents) :
+
+```bash
+# Exemple fictif : remplacer les IP et ports par ceux affichés sur le Stick.
+bash scripts/deploy-mac.sh --setup --device 192.168.1.50:37123 --pair 192.168.1.50:42111
+# Après appairage, utiliser le port de connexion affiché :
+bash scripts/deploy-mac.sh --device 192.168.1.50:37123
+```
+
+Si le firmware propose directement ADB sur le port TCP 5555, utiliser `--device IP:5555` (sans `--pair`). Confirmer la connexion sur le téléviseur. Désactiver le débogage lorsque les essais sont terminés ; ne pas exposer ADB sur Internet.
+
+### Mises à jour locales sans effacer les favoris
+
+La signature debug des builds GitHub Actions peut varier d'un runner à l'autre. Pour utiliser la même signature lors de chaque installation sur vos appareils de test, ajouter `--local-sign` dès la première installation. Il faut Android SDK Build Tools et un JDK 17. La clé privée et son mot de passe aléatoire sont conservés dans `~/.config/antenne-tv/deploy` avec permissions restrictives, jamais dans le dépôt. Conserver cette clé ; en cas de signature incompatible, le script s'arrête sans désinstaller.
+
+```bash
+bash scripts/deploy-mac.sh --avd AntenneTV --local-sign
+bash scripts/deploy-mac.sh --device 192.168.1.50:5555 --local-sign
+```
+
+Autres options : `--run ID` pour un build précis ; `--apk CHEMIN` pour un APK local, sans GitHub CLI ; `--help` pour la liste complète. Sans cible explicite, une unique cible ADB connectée ou un unique AVD est sélectionné ; les cas ambigus sont refusés.
+
+Tests simulés : `bash tests/deploy-mac-test.sh` (aucun appareil, aucune requête réseau). La signature réelle et l'installation sur Mac/Xiaomi restent à vérifier.
+Documentation : [ADB](https://developer.android.com/tools/adb), [Device Manager](https://developer.android.com/studio/run/managing-avds), [GitHub CLI](https://cli.github.com/manual/gh_run_download), [apksigner](https://developer.android.com/tools/apksigner).
