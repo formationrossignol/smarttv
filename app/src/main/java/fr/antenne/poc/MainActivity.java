@@ -52,7 +52,7 @@ public final class MainActivity extends Activity {
     private PlayerView playerView;
     private TextView title, status, metrics, placeholder, caption, mode, heroChannel;
     private Typeface uiRegular, uiBold, brandBold, editorialBold;
-    private static final int BRAND_CYAN=0xff76dcf5;
+    private static final int BRAND_GOLD=0xffdfbe82;
     private View idleArt, header, lower, labPanel, guidePanel;
     private ImageView artworkImage;
     private TextView guideDetails;
@@ -126,20 +126,13 @@ public final class MainActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         header = top;
         top.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout identity=new LinearLayout(this);
-        identity.setGravity(Gravity.CENTER_VERTICAL);
-        BrandMark mark=new BrandMark(this);
-        LinearLayout.LayoutParams markParams=new LinearLayout.LayoutParams(dp(35),dp(35));
-        markParams.rightMargin=dp(8);
-        identity.addView(mark,markParams);
         TextView wordmark=text("Antenne.tv",32,INK);
         android.text.SpannableString brand=new android.text.SpannableString("Antenne.tv");
-        brand.setSpan(new android.text.style.ForegroundColorSpan(BRAND_CYAN),7,10,0);
+        brand.setSpan(new android.text.style.ForegroundColorSpan(BRAND_GOLD),7,10,0);
         wordmark.setText(brand);
         wordmark.setTypeface(brandBold);
         wordmark.setLetterSpacing(-0.055f);
-        identity.addView(wordmark);
-        top.addView(identity,new LinearLayout.LayoutParams(0,-2,1));
+        top.addView(wordmark,new LinearLayout.LayoutParams(0,-2,1));
         mode = text("LABORATOIRE", 11, accent(0));
         mode.setLetterSpacing(.10f);
         mode.setPadding(0,0,dp(16),0);
@@ -193,7 +186,7 @@ public final class MainActivity extends Activity {
         info.setPadding(0,dp(6),dp(8),dp(6));
         info.setBackgroundColor(Color.TRANSPARENT);
         info.setElevation(0);
-        heroChannel=text("TF1",13,BRAND_CYAN);
+        heroChannel=text("TF1",13,BRAND_GOLD);
         heroChannel.setTypeface(uiBold);
         heroChannel.setLetterSpacing(.08f);
         info.addView(heroChannel);
@@ -378,25 +371,17 @@ public final class MainActivity extends Activity {
         return java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.of("Europe/Paris"))
             .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
     }
-    private GradientDrawable tintedGlass(int color,boolean focused,int radius) {
-        int base=focused?0xff242e42:0xff171c24;
-        int tint=blend(base,color,focused?.36f:.17f);
-        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{tint,0xe8151921});
-        d.setCornerRadius(dp(radius));
-        d.setStroke(dp(focused?2:1),focused?color:blend(0xff303840,color,.26f));
-        return d;
-    }
-    private int blend(int base,int color,float f) {
-        return Color.rgb((int)(Color.red(base)*(1-f)+Color.red(color)*f),
-                (int)(Color.green(base)*(1-f)+Color.green(color)*f),
-                (int)(Color.blue(base)*(1-f)+Color.blue(color)*f));
-    }
     private void updateChannelFocus(Button button,int index,boolean focused) {
-        button.setBackground(new SoftSurface(blend(0xff171c24,accent(index),focused?.20f:.11f),accent(index),focused,getResources().getDisplayMetrics().density,14));
+        GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            focused ? new int[]{0xdb343b45,0xec171b23}
+                    : new int[]{0x243b4654,0x1410151d});
+        surface.setCornerRadius(dp(11));
+        surface.setStroke(dp(focused?2:1),focused?BRAND_GOLD:0x1adfe5ee);
+        button.setBackground(surface);
+        button.setTextColor(focused?INK:0xffc7cdd5);
         button.animate().cancel();
         button.animate().scaleX(focused?1.045f:1f).scaleY(focused?1.045f:1f)
-            .translationZ(focused?dp(8):0).setDuration(focused?170:130).start();
+            .translationZ(focused?dp(3):0).setDuration(focused?170:130).start();
     }
     private void guideOptions() {
         new AlertDialog.Builder(this).setTitle("Guide TV · XMLTV")
@@ -472,7 +457,7 @@ public final class MainActivity extends Activity {
             String url=guide==null?null:guide.logo(catalog.get(i).name());
             if(url==null&&source!=null)url=source[2];
             tile.setCompoundDrawables(null,null,null,null);
-            tile.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+            tile.setGravity(Gravity.CENTER);
             tile.setTextSize(17);
             tile.setTag(url);
             if(url==null)continue;
@@ -501,11 +486,12 @@ public final class MainActivity extends Activity {
         }
     }
     private void displayLogo(Button tile,Bitmap bitmap){
-        LogoPlate logo=new LogoPlate(bitmap,dp(100),dp(40));
+        LogoPlate logo=new LogoPlate(bitmap,dp(110),dp(45));
         tile.setGravity(Gravity.CENTER);
         tile.setTextSize(13);
+        tile.setTypeface(uiRegular);
         tile.setCompoundDrawables(null,logo,null,null);
-        tile.setCompoundDrawablePadding(dp(2));
+        tile.setCompoundDrawablePadding(dp(5));
     }
     private void fetchImage(String url,java.util.function.Consumer<Bitmap> display) {
         Bitmap cached=images.get(url);if(cached!=null){display.accept(cached);return;}
@@ -639,9 +625,13 @@ public final class MainActivity extends Activity {
         b.setMaxLines(2);
         b.setTypeface(uiBold);
         b.setTextColor(INK);
-        b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        b.setGravity(Gravity.CENTER);
         b.setPadding(dp(10), 0, dp(10), 0);
-        applyFocus(b, PANEL, action);
+        b.setMinWidth(0);b.setMinimumWidth(0);
+        b.setMinHeight(0);b.setMinimumHeight(0);
+        b.setStateListAnimator(null);
+        b.setElevation(0);
+        b.setOnClickListener(v -> action.run());
         return b;
     }
     private void applyFocus(Button b, int base, Runnable action) {

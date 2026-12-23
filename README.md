@@ -70,3 +70,7 @@ Les ombres neumorphiques sont réservées aux cartes ; les onglets sont plus pla
 Monogramme A original et mot-symbole bicolore (blanc et cyan), décliné sur le lanceur Android TV. Space Grotesk pour l'identité, Playfair Display pour le titre du programme et Manrope pour les contrôles et les chaînes. Les polices sont embarquées hors ligne ; leurs licences SIL OFL 1.1 sont dans [font-licenses](app/src/main/assets/font-licenses/). Le visuel d'ambiance ou du guide couvre toute la surface en mode navigation, avec des dégradés natifs pour conserver la lisibilité et sans panneau opaque devant le programme. Lors de la lecture intégrée, l'illustration disparaît au premier rendu. Les numéros sont retirés des libellés visuels mais conservés dans le catalogue et les descriptions accessibles.
 
 À vérifier sur appareil : lisibilité à distance, focus D-pad, contraste avec des illustrations très claires, transitions entre navigation et lecture native.
+
+## V0.8 — Champagne et carrousel discret
+
+Mot-symbole Antenne.tv sans monogramme dans l'interface, suffixe or champagne (#DFBE82). Le monogramme est conservé uniquement pour l'icône et le bandeau du lanceur Android TV. Le carrousel laisse apparaître les couleurs authentiques des logos : surfaces neutres et translucides, trait discret, sélection agrandie avec filet champagne. Le texte des chaînes est centré et les logos plus grands. Les couleurs spécifiques aux chaînes restent utilisées pour l'information de programme et la progression.
