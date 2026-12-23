@@ -223,7 +223,7 @@ public final class MainActivity extends Activity {
                     if (player == null) preview(index);
                 }
             });
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(158), dp(90));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(134), dp(90));
             cp.rightMargin = dp(12);
             rail.addView(tile, cp);
             channelButtons.add(tile);
@@ -500,7 +500,7 @@ public final class MainActivity extends Activity {
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setTextColor(INK);
         b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        b.setPadding(dp(18), 0, dp(15), 0);
+        b.setPadding(dp(10), 0, dp(10), 0);
         applyFocus(b, PANEL, action);
         return b;
     }
