@@ -4,6 +4,11 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.BitmapDrawable;
+import android.widget.ProgressBar;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -46,7 +51,29 @@ public final class MainActivity extends Activity {
     private ExoPlayer player;
     private PlayerView playerView;
     private TextView title, status, metrics, placeholder, caption, mode;
-    private View idleArt, header, lower, labPanel;
+    private View idleArt, header, lower, labPanel, guidePanel;
+    private ImageView artworkImage;
+    private TextView guideDetails;
+    private ProgressBar guideProgress;
+    private ProgrammeGuide guide;
+    private boolean demoGuide = true;
+    private String currentArtwork;
+    private final java.util.concurrent.ExecutorService network = java.util.concurrent.Executors.newFixedThreadPool(3);
+    private final android.os.Handler tickHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final android.util.LruCache<String, Bitmap> images = new android.util.LruCache<String, Bitmap>(12*1024*1024) {
+        @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
+    };
+    private final Runnable guideTick = new Runnable() {
+        @Override public void run() {
+            if (player == null && !isDestroyed()) preview(focusedIndex);
+            tickHandler.postDelayed(this, 30000);
+        }
+    };
+    private final int[] accents = {0xff5d92ff,0xffff6e73,0xff3ab7ff,0xffad81ed,0xff56ce87,0xffedb45a,
+        0xffff884e,0xff8e9de9,0xffe26dc6,0xff55cce0,0xff9d8aff,0xff8dda66,0xff75a9ff,
+        0xffec6c70,0xff3cb8dc,0xffffd168,0xff73c5b7,0xffaa8dec,0xff7d9de5,0xff678cff,
+        0xffff7e70,0xffdfa558,0xffc97cdb,0xff51b6e0,0xff66bd87,0xff5d9de5,0xffda9971};
+    private int accent(int i) { return accents[i % accents.length]; }
     private FrameLayout stage;
     private LinearLayout.LayoutParams stageNormal;
     private Button labToggle, fullscreen, sourceSettings;
@@ -76,7 +103,7 @@ public final class MainActivity extends Activity {
         wordmark.setTypeface(Typeface.create("serif", Typeface.NORMAL));
         wordmark.setLetterSpacing(-0.035f);
         top.addView(wordmark, new LinearLayout.LayoutParams(0, -2, 1));
-        mode = text("DIRECT", 12, GOLD);
+        mode = text("DIRECT", 12, accent(0));
         mode.setLetterSpacing(.17f);
         mode.setPadding(dp(14), 0, dp(18), 0);
         top.addView(mode);
@@ -84,6 +111,10 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams sourceParams = new LinearLayout.LayoutParams(dp(105), dp(40));
         sourceParams.rightMargin = dp(10);
         top.addView(sourceSettings, sourceParams);
+        Button guideButton = actionButton("Guide TV", this::guideOptions);
+        LinearLayout.LayoutParams guideButtonParams = new LinearLayout.LayoutParams(dp(105), dp(40));
+        guideButtonParams.rightMargin = dp(10);
+        top.addView(guideButton, guideButtonParams);
         labToggle = actionButton("Laboratoire", this::toggleLab);
         top.addView(labToggle, new LinearLayout.LayoutParams(dp(145), dp(42)));
         root.addView(top, new LinearLayout.LayoutParams(-1, dp(58)));
@@ -103,25 +134,39 @@ public final class MainActivity extends Activity {
         FrameLayout artwork = new FrameLayout(this);
         idleArt = artwork;
         ImageView background = new ImageView(this);
+        artworkImage = background;
         background.setImageResource(R.drawable.evening_alps);
         background.setScaleType(ImageView.ScaleType.CENTER_CROP);
         background.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         artwork.addView(background, new FrameLayout.LayoutParams(-1, -1));
         View scrim = new View(this);
         scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Color.argb(184,9,10,12), Color.argb(22,9,10,12), Color.argb(4,9,10,12)}));
+                new int[]{Color.argb(220,9,10,12), Color.argb(62,9,10,12), Color.argb(8,9,10,12)}));
         artwork.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
         stage.addView(artwork, new FrameLayout.LayoutParams(-1, -1));
 
+        LinearLayout info = new LinearLayout(this);
+        guidePanel = info;
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setPadding(dp(20),dp(13),dp(20),dp(13));
+        info.setBackground(glass(false, 12));
+        info.setElevation(dp(8));
         placeholder = text("TF1", 25, INK);
         placeholder.setTypeface(Typeface.create("serif", Typeface.NORMAL));
-        placeholder.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        placeholder.setPadding(dp(20), dp(13), dp(20), dp(13));
-        placeholder.setBackground(glass(false, 12));
-        placeholder.setElevation(dp(8));
-        FrameLayout.LayoutParams glassParams = new FrameLayout.LayoutParams(dp(310), -2, Gravity.BOTTOM | Gravity.START);
-        glassParams.setMargins(dp(22), dp(16), dp(22), dp(20));
-        stage.addView(placeholder, glassParams);
+        placeholder.setMaxLines(2);
+        info.addView(placeholder);
+        guideDetails = text("", 12, MUTED);
+        guideDetails.setMaxLines(2);
+        info.addView(guideDetails);
+        guideProgress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        guideProgress.setMax(100);
+        guideProgress.setProgressBackgroundTintList(ColorStateList.valueOf(0x447f8b9b));
+        LinearLayout.LayoutParams pg = new LinearLayout.LayoutParams(-1, dp(7));
+        pg.topMargin=dp(10);
+        info.addView(guideProgress,pg);
+        FrameLayout.LayoutParams glassParams = new FrameLayout.LayoutParams(dp(368), -2, Gravity.BOTTOM | Gravity.START);
+        glassParams.setMargins(dp(22), dp(16), dp(22), dp(18));
+        stage.addView(info, glassParams);
 
         LinearLayout bottom = new LinearLayout(this);
         lower = bottom;
@@ -166,23 +211,24 @@ public final class MainActivity extends Activity {
         for (int i=0; i<catalog.size(); i++) {
             final int index = i;
             ChannelCatalog.Channel entry = catalog.get(i);
-            Button tile = channelButton(entry.displayNumber(), entry.name(), () -> selectChannel(index));
+            Button tile = channelButton(entry.displayNumber(), entry.name(), accent(i), () -> selectChannel(index));
             tile.setOnLongClickListener(v -> { configure(index); return true; });
             tile.setOnFocusChangeListener((v, focused) -> {
-                updateFocus(tile, PANEL, focused);
+                updateChannelFocus(tile, index, focused);
                 if (focused) {
                     focusedIndex = index;
                     channelScroll.smoothScrollTo(Math.max(0, tile.getLeft() - dp(22)), 0);
                     if (player == null) preview(index);
                 }
             });
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(158), dp(68));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(158), dp(82));
             cp.rightMargin = dp(12);
             rail.addView(tile, cp);
             channelButtons.add(tile);
+            updateChannelFocus(tile, i, false);
         }
         channelScroll.addView(rail);
-        bottom.addView(channelScroll, new LinearLayout.LayoutParams(-1, dp(91)));
+        bottom.addView(channelScroll, new LinearLayout.LayoutParams(-1, dp(106)));
 
         LinearLayout lab = new LinearLayout(this);
         labPanel = lab;
@@ -210,21 +256,151 @@ public final class MainActivity extends Activity {
         }
         sourceSettings.setNextFocusDownId(channelButtons.get(0).getId());
         labToggle.setNextFocusDownId(channelButtons.get(0).getId());
+        guideButton.setNextFocusDownId(channelButtons.get(0).getId());
         preview(0);
         channelButtons.get(0).requestFocus();
     }
     private void preview(int index) {
         ChannelCatalog.Channel c = catalog.get(index);
+        int color=accent(index);
+        mode.setTextColor(color);
         title.setText(c.name());
         caption.setText(channels[index].playable() ? "Source native renseignée" : "Via " + c.service() + " · Sélection de la chaîne dans le service");
+        status.setTextColor(color);
         status.setText(channels[index].playable() ? "Lecteur intégré" : "Service officiel");
-        String label = c.name() + "\nAperçu d’ambiance · pas le direct";
-        android.text.SpannableString styled = new android.text.SpannableString(label);
-        int start = c.name().length() + 1;
-        styled.setSpan(new android.text.style.RelativeSizeSpan(.52f), start, label.length(), 0);
-        styled.setSpan(new android.text.style.ForegroundColorSpan(MUTED), start, label.length(), 0);
-        styled.setSpan(new android.text.style.TypefaceSpan("sans-serif"), start, label.length(), 0);
-        placeholder.setText(styled);
+        guidePanel.setBackground(tintedGlass(color,false,12));
+        guideProgress.setProgressTintList(ColorStateList.valueOf(color));
+        long now=System.currentTimeMillis();
+        ProgrammeGuide.Programme p=guide!=null?guide.current(c.name(),now):null;
+        ProgrammeGuide.Programme next=guide!=null?guide.next(c.name(),now):null;
+        guideDetails.setVisibility(View.VISIBLE);
+        guideProgress.setVisibility(p!=null||demoGuide?View.VISIBLE:View.GONE);
+        if(p!=null){
+            placeholder.setText(p.title);
+            String timing=clock(p.start)+" – "+clock(p.end)+" · "+p.progress(now)+" %";
+            guideDetails.setText(timing+(next!=null?"  |  Ensuite : "+next.title:""));
+            guideProgress.setProgress(p.progress(now),true);
+            showArtwork(p.image);
+            guideDetails.append(" · Aperçu illustratif");
+        }else if(demoGuide){
+            placeholder.setText("Horizons alpins");
+            guideDetails.setText("DÉMONSTRATION · Programme fictif · 42 %");
+            guideProgress.setProgress(42,true);
+            showArtwork(null);
+        }else{
+            placeholder.setText(c.name());
+            guideDetails.setText("Programme indisponible · Visuel d’ambiance");
+            showArtwork(null);
+        }
+    }
+    private String clock(long millis) {
+        return java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.of("Europe/Paris"))
+            .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+    }
+    private GradientDrawable tintedGlass(int color,boolean focused,int radius) {
+        int base=focused?0xff242e42:0xff171c24;
+        int tint=blend(base,color,focused?.36f:.17f);
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{tint,0xe8151921});
+        d.setCornerRadius(dp(radius));
+        d.setStroke(dp(focused?2:1),focused?color:blend(0xff303840,color,.26f));
+        return d;
+    }
+    private int blend(int base,int color,float f) {
+        return Color.rgb((int)(Color.red(base)*(1-f)+Color.red(color)*f),
+                (int)(Color.green(base)*(1-f)+Color.green(color)*f),
+                (int)(Color.blue(base)*(1-f)+Color.blue(color)*f));
+    }
+    private void updateChannelFocus(Button button,int index,boolean focused) {
+        button.setBackground(tintedGlass(accent(index),focused,10));
+        button.animate().cancel();
+        button.animate().scaleX(focused?1.045f:1f).scaleY(focused?1.045f:1f)
+            .translationZ(focused?dp(8):0).setDuration(focused?170:130).start();
+    }
+    private void guideOptions() {
+        new AlertDialog.Builder(this).setTitle("Guide TV · XMLTV")
+            .setItems(new String[]{"XML TV Fr · source externe à confirmer", "Importer un autre guide autorisé (HTTPS)", "Aperçu de démonstration", "Masquer la démonstration"},(d,w)->{
+                if(w==0||w==1)configureGuide(w==0);
+                else {demoGuide=w==2; guide=null; refreshLogos();if(player==null)preview(focusedIndex);}
+            }).setNegativeButton("Retour",null).show();
+    }
+    private void configureGuide(boolean suggested) {
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20),dp(8),dp(20),0);
+        EditText url=new EditText(this);url.setSingleLine(true);url.setHint("https://…/guide.xml.gz");
+        if(suggested)url.setText("https://xmltvfr.fr/xmltv/xmltv_tnt.xml.gz");
+        CheckBox allow=new CheckBox(this);
+        allow.setText("Je suis autorisé à utiliser ce guide et ses images (logos, programmes).");
+        form.addView(url);form.addView(allow);
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("Source du guide").setView(form)
+            .setPositiveButton("Importer",null).setNegativeButton("Annuler",null).create();
+        d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b->{
+            String source=url.getText().toString().trim();
+            if(!allow.isChecked()||!Source.https(source)){url.setError("HTTPS et autorisation requis");return;}
+            d.dismiss();status.setText("Chargement du guide…");
+            network.execute(()->{
+                try {
+                    ProgrammeGuide result=ProgrammeGuide.fetch(source);
+                    runOnUiThread(()->{
+                        if(isDestroyed())return;
+                        guide=result;demoGuide=false;refreshLogos();if(player==null)preview(focusedIndex);
+                    });
+                }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())status.setText("Guide inaccessible ou invalide");});}
+            });
+        }));
+        d.show();
+    }
+    private void showArtwork(String url) {
+        if(java.util.Objects.equals(currentArtwork,url))return;
+        currentArtwork=url; artworkImage.setImageResource(R.drawable.evening_alps);
+        if(url!=null)fetchImage(url,b->{
+            if(java.util.Objects.equals(currentArtwork,url)){
+                artworkImage.setImageBitmap(b);
+                artworkImage.setAlpha(.4f);artworkImage.animate().alpha(1f).setDuration(220).start();
+            }
+        });
+    }
+    private void refreshLogos() {
+        for(int i=0;i<channelButtons.size();i++){
+            Button tile=channelButtons.get(i);
+            String url=guide==null?null:guide.logo(catalog.get(i).name());
+            tile.setCompoundDrawables(null,null,null,null);
+            tile.setTag(url);
+            if(url!=null)fetchImage(url,b->{
+                if(!java.util.Objects.equals(tile.getTag(),url))return;
+                BitmapDrawable logo=new BitmapDrawable(getResources(),b);
+                float factor=Math.min(dp(78)/(float)b.getWidth(),dp(26)/(float)b.getHeight());
+                logo.setBounds(0,0,Math.max(1,(int)(b.getWidth()*factor)),Math.max(1,(int)(b.getHeight()*factor)));
+                tile.setGravity(Gravity.CENTER);
+                tile.setCompoundDrawables(null,logo,null,null);
+                tile.setCompoundDrawablePadding(dp(3));
+            });
+            else tile.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        }
+    }
+    private void fetchImage(String url,java.util.function.Consumer<Bitmap> display) {
+        Bitmap cached=images.get(url);if(cached!=null){display.accept(cached);return;}
+        if(!Source.https(url))return;
+        network.execute(()->{
+            java.net.HttpURLConnection conn=null;
+            try {
+                conn=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();
+                conn.setConnectTimeout(5000);conn.setReadTimeout(7000);
+                conn.setInstanceFollowRedirects(false);
+                if(conn.getResponseCode()!=200)return;
+                byte[] bytes;
+                try(java.io.InputStream in=conn.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+                    byte[] buf=new byte[8192];int n,total=0;
+                    while((n=in.read(buf))!=-1){total+=n;if(total>4*1024*1024)return;out.write(buf,0,n);}bytes=out.toByteArray();
+                }
+                BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
+                BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
+                if(opts.outWidth<=0||opts.outHeight<=0||opts.outWidth>16000||opts.outHeight>16000)return;
+                opts.inJustDecodeBounds=false;opts.inSampleSize=Math.max(1,(int)Math.ceil(Math.max(opts.outWidth,opts.outHeight)/1280.0));
+                Bitmap img=BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
+                if(img!=null){images.put(url,img);runOnUiThread(()->{if(!isDestroyed())display.accept(img);});}
+            }catch(Exception ignored){}finally{if(conn!=null)conn.disconnect();}
+        });
     }
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     private TextView text(String value, int sp, int color) {
@@ -254,12 +430,12 @@ public final class MainActivity extends Activity {
         applyFocus(b, RAIL, action);
         return b;
     }
-    private Button channelButton(String number, String name, Runnable action) {
+    private Button channelButton(String number, String name, int color, Runnable action) {
         Button b = new Button(this);
         b.setId(View.generateViewId());
         b.setAllCaps(false);
         android.text.SpannableString label = new android.text.SpannableString(number + "    " + name);
-        label.setSpan(new android.text.style.ForegroundColorSpan(GOLD), 0, number.length(), 0);
+        label.setSpan(new android.text.style.ForegroundColorSpan(color), 0, number.length(), 0);
         label.setSpan(new android.text.style.RelativeSizeSpan(.65f), 0, number.length(), 0);
         b.setText(label);
         b.setContentDescription("Chaîne " + number + " " + name);
@@ -337,9 +513,9 @@ public final class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
     private void showIdle() {
-        placeholder.animate().cancel();
-        placeholder.setAlpha(1f);
-        placeholder.setVisibility(View.VISIBLE);
+        guidePanel.animate().cancel();
+        guidePanel.setAlpha(1f);
+        guidePanel.setVisibility(View.VISIBLE);
         idleArt.animate().cancel();
         idleArt.setAlpha(1f);
         idleArt.setVisibility(View.VISIBLE);
@@ -433,6 +609,7 @@ public final class MainActivity extends Activity {
     }
     private void play(Source s) {
         if (!s.playable()) return;
+        showArtwork(null);
         stopPlayback();
         started = SystemClock.elapsedRealtime();
         interruptions = 0;
@@ -441,6 +618,8 @@ public final class MainActivity extends Activity {
         title.setText(s.label());
         caption.setText(s.label().startsWith("Démo") ? "Échantillon public de démonstration • Pas une chaîne TNT" : "Source renseignée localement • Autorisation déclarée par l'utilisateur");
         placeholder.setText("Connexion au flux…");
+        guideProgress.setVisibility(View.GONE);
+        guideDetails.setVisibility(View.GONE);
         showIdle();
         fullscreen.setEnabled(true);
         status.setText("Initialisation de la lecture…");
@@ -467,8 +646,8 @@ public final class MainActivity extends Activity {
                 if (player != active || rendered) return;
                 rendered = true;
                 long ms = SystemClock.elapsedRealtime() - started;
-                placeholder.animate().alpha(0f).setDuration(210).withEndAction(() -> {
-                    if (player == active) placeholder.setVisibility(View.GONE);
+                guidePanel.animate().alpha(0f).setDuration(210).withEndAction(() -> {
+                    if (player == active) guidePanel.setVisibility(View.GONE);
                 }).start();
                 idleArt.animate().alpha(0f).setDuration(220).withEndAction(() -> {
                     if (player == active) idleArt.setVisibility(View.GONE);
@@ -505,7 +684,7 @@ public final class MainActivity extends Activity {
             + "   |   " + size.width + " × " + size.height);
     }
     private void stopPlayback() {
-        if (placeholder != null) placeholder.animate().cancel();
+        if (guidePanel != null) guidePanel.animate().cancel();
         if (idleArt != null) idleArt.animate().cancel();
         if (player != null) {
             ExoPlayer old = player;
@@ -514,7 +693,9 @@ public final class MainActivity extends Activity {
             old.release();
         }
     }
+    @Override protected void onStart() { super.onStart(); tickHandler.removeCallbacks(guideTick); tickHandler.postDelayed(guideTick,30000); }
     @Override protected void onStop() {
+        tickHandler.removeCallbacks(guideTick);
         if (full) toggleFullscreen();
         stopPlayback();
         if (placeholder != null) {
@@ -524,5 +705,5 @@ public final class MainActivity extends Activity {
         }
         super.onStop();
     }
-    @Override protected void onDestroy() { stopPlayback(); super.onDestroy(); }
+    @Override protected void onDestroy() { tickHandler.removeCallbacks(guideTick); network.shutdownNow(); stopPlayback(); super.onDestroy(); }
 }

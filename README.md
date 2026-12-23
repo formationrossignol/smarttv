@@ -27,9 +27,10 @@ GitHub Actions compile un APK debug téléchargeable dans les artefacts du workf
 
 ```bash
 mkdir -p /tmp/antenne-tests
-javac --release 17 -d /tmp/antenne-tests app/src/main/java/fr/antenne/poc/Source.java app/src/main/java/fr/antenne/poc/ChannelCatalog.java tests/SourceTest.java tests/CatalogTest.java
+javac --release 17 -d /tmp/antenne-tests app/src/main/java/fr/antenne/poc/Source.java app/src/main/java/fr/antenne/poc/ChannelCatalog.java app/src/main/java/fr/antenne/poc/ProgrammeGuide.java tests/SourceTest.java tests/CatalogTest.java tests/GuideTest.java
 java -cp /tmp/antenne-tests fr.antenne.poc.SourceTest
 java -cp /tmp/antenne-tests fr.antenne.poc.CatalogTest
+java -cp /tmp/antenne-tests fr.antenne.poc.GuideTest
 ```
 
 Pour minimiser les dépendances, ce POC utilise des vues natives Android et Java 17 ; une migration Kotlin/Compose TV pourra être envisagée après le GO.
@@ -39,3 +40,12 @@ Pour minimiser les dépendances, ce POC utilise des vues natives Android et Java
 Le catalogue contient les 25 services nationaux en clair de la TNT métropolitaine (numérotation [Arcom](https://www.arcom.fr/television-et-video-la-demande/la-numerotation-des-chaines)) et France 24 / TV5 Monde en bonus (hors numérotation nationale). Les pages d'atterrissage et identifiants d'applications proviennent des plateformes officielles et fiches Google Play. Le site ouvert n'est pas injecté dans un lecteur tiers. Une app installée peut s'ouvrir sur sa page d'accueil; aucune deeplink vers une chaîne n'est garantie.
 
 Aucun manifeste natif de ces chaînes n'a été validé. Les échantillons de démonstration sont distincts et accessibles dans Laboratoire. Sources propose les destinations officielles et permet de configurer la chaîne actuellement mise en surbrillance; aucun jeton ni compte n'est conservé. Le visuel alpin original est décoratif, hors programme, explicitement identifié comme aperçu d'ambiance. Les panneaux translucides sont rendus avec des gradients et bordures natifs, sans flou temps réel gourmand.
+
+## V0.4 — Guide TV et couleurs
+
+- Chaque chaîne reçoit une teinte dédiée pour le relief, le focus et la progression. Les cartes restent sombres et contrastées.
+- Le guide fictif « Horizons alpins » est explicitement signalé en démonstration (42 %, pas un programme réellement diffusé). Il peut être désactivé.
+- Guide TV permet de charger un fichier XMLTV HTTPS, brut ou gzip, après confirmation de l’autorisation. Le candidat [XML TV Fr](https://xmltvfr.fr/xmltv.php) publie un guide TNT pour lecteurs compatibles, mais les droits de réutilisation des visuels tiers ne sont pas validés par ce projet ; aucune requête automatique ni image de chaîne copiée dans le dépôt. L'autre option permet une source de son choix. Les logos et visuels HTTPS sont chargés à la demande depuis le fichier confirmé, avec restrictions de taille, timeouts et cache mémoire ; les images non disponibles restent remplacées par une illustration ou le nom typographique.
+- Le titre, les horaires en Europe/Paris, la progression relative et le programme suivant sont calculés à partir des horaires XMLTV. Le guide est conservé en mémoire pendant la session et la progression est actualisée toutes les 30 secondes ; réimporter pour actualiser les données de grille. Le guide peut être incomplet et aucune lecture vidéo n’est impliquée.
+- En l’absence de programme courant, l'interface indique son indisponibilité, sans inventer d'horaire.
+- Le pipeline installe explicitement les outils Android avant la compilation.

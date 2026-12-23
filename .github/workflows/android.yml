@@ -20,11 +20,14 @@ jobs:
       - name: Validate source policy
         run: |
           mkdir -p /tmp/antenne-tests
-          javac --release 17 -d /tmp/antenne-tests app/src/main/java/fr/antenne/poc/Source.java app/src/main/java/fr/antenne/poc/ChannelCatalog.java tests/SourceTest.java tests/CatalogTest.java
+          javac --release 17 -d /tmp/antenne-tests app/src/main/java/fr/antenne/poc/Source.java app/src/main/java/fr/antenne/poc/ChannelCatalog.java app/src/main/java/fr/antenne/poc/ProgrammeGuide.java tests/SourceTest.java tests/CatalogTest.java tests/GuideTest.java
           java -cp /tmp/antenne-tests fr.antenne.poc.SourceTest
           java -cp /tmp/antenne-tests fr.antenne.poc.CatalogTest
+          java -cp /tmp/antenne-tests fr.antenne.poc.GuideTest
       - name: Install Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug :app:lintDebug
       - uses: actions/upload-artifact@v4
