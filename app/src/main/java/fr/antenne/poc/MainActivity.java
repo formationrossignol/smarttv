@@ -54,7 +54,7 @@ public final class MainActivity extends Activity {
     private TextView title, status, metrics, placeholder, caption, mode, heroChannel;
     private Typeface uiRegular, uiBold, brandBold, editorialBold;
     private static final int BRAND_GOLD=0xffdfbe82;
-    private View idleArt, header, lower, labPanel, guidePanel;
+    private View idleArt, header, lower, labPanel, guidePanel, playbackMetadata;
     private ImageView artworkImage, artworkBack;
     private FrameLayout photoLayer;
     private View horizontalScrim, verticalScrim, ambientGlow;
@@ -275,17 +275,19 @@ public final class MainActivity extends Activity {
         root.addView(bottom, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout metadata = new LinearLayout(this);
+        playbackMetadata=metadata;
+        metadata.setVisibility(View.GONE);
         metadata.setGravity(Gravity.CENTER_VERTICAL);
         metadata.setPadding(0,dp(6),0,dp(5));
         LinearLayout now = new LinearLayout(this);
         now.setOrientation(LinearLayout.VERTICAL);
-        title = text("Chaînes", 20, INK);
+        title = text("", 20, INK);
         title.setTypeface(uiBold);
-        caption = text("25 chaînes de la TNT · 2 chaînes bonus", 12, MUTED);
+        caption = text("", 12, MUTED);
         now.addView(title);
         now.addView(caption);
         metadata.addView(now, new LinearLayout.LayoutParams(0, -2, 1));
-        status = text("Applications officielles", 13, GOLD);
+        status = text("", 13, GOLD);
         status.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         status.setMaxWidth(dp(230));
         metadata.addView(status);
@@ -296,10 +298,6 @@ public final class MainActivity extends Activity {
         fullscreen.setEnabled(false);
         fullscreen.setVisibility(View.GONE);
         bottom.addView(metadata, new LinearLayout.LayoutParams(-1, -2));
-
-        View rule = new View(this);
-        rule.setBackgroundColor(0x28d9e3ed);
-        bottom.addView(rule, new LinearLayout.LayoutParams(-1, dp(1)));
 
         channelScroll = new HorizontalScrollView(this);
         channelScroll.setHorizontalScrollBarEnabled(false);
@@ -401,10 +399,7 @@ public final class MainActivity extends Activity {
         favorite.setVisibility(View.VISIBLE);
         favorite.setNextFocusDownId(channelButtons.get(index).getId());
         styleFavorite();
-        title.setText(favoritesOnly?"Favoris":"Chaînes");
-        caption.setVisibility(View.GONE);
-        status.setTextColor(0xffbac7d7);
-        status.setText((favoritesOnly?favorites.size():catalog.size())+" chaînes");
+        playbackMetadata.setVisibility(View.GONE);
         guidePanel.setBackgroundColor(Color.TRANSPARENT);
         guideProgress.setProgressTintList(ColorStateList.valueOf(color));
         long now=System.currentTimeMillis();
@@ -481,7 +476,7 @@ public final class MainActivity extends Activity {
         d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b->{
             String source=url.getText().toString().trim();
             if(!allow.isChecked()||!Source.https(source)){url.setError("HTTPS et autorisation requis");return;}
-            d.dismiss();status.setText("Chargement du guide…");
+            d.dismiss();reportStatus("Chargement du guide…");
             network.execute(()->{
                 try {
                     ProgrammeGuide result=ProgrammeGuide.fetch(source);
@@ -489,7 +484,7 @@ public final class MainActivity extends Activity {
                         if(isDestroyed())return;
                         guide=result;demoGuide=false;refreshLogos();if(player==null)preview(focusedIndex);
                     });
-                }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())status.setText("Guide inaccessible ou invalide");});}
+                }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())reportStatus("Guide inaccessible ou invalide");});}
             });
         }));
         d.show();
@@ -1004,6 +999,10 @@ public final class MainActivity extends Activity {
         ChannelCatalog.Channel c = catalog.get(i);
         if (!launchPackage(c.appPackage())) showProviderOptions(i);
     }
+    private void reportStatus(String message){
+        if(playbackMetadata.getVisibility()==View.VISIBLE)status.setText(message);
+        else android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_SHORT).show();
+    }
     private boolean launchPackage(String pkg) {
         if (pkg == null || pkg.isEmpty()) return false;
         try {
@@ -1026,24 +1025,24 @@ public final class MainActivity extends Activity {
         if (!c.appPackage().isEmpty()) {
             labels.add("Ouvrir " + c.service());
             actions.add(() -> {
-                if (!launchPackage(c.appPackage())) status.setText("Application non installée ou incompatible.");
+                if (!launchPackage(c.appPackage())) reportStatus("Application non installée ou incompatible.");
             });
         }
         labels.add("Site officiel — " + c.service());
         actions.add(() -> {
-            if (!openUri(c.website())) status.setText("Site inaccessible : installez un service compatible.");
+            if (!openUri(c.website())) reportStatus("Site inaccessible : installez un service compatible.");
         });
         if (!c.appPackage().isEmpty()) {
             labels.add("Voir " + c.service() + " sur Google Play");
             actions.add(() -> {
-                if (!openUri("market://details?id=" + c.appPackage())) status.setText("Google Play indisponible.");
+                if (!openUri("market://details?id=" + c.appPackage())) reportStatus("Google Play indisponible.");
             });
         }
         if (c.molotovBasic()) {
             labels.add("Molotov — offre de base");
             actions.add(() -> {
                 if (!launchPackage("tv.molotov.app") && !openUri("market://details?id=tv.molotov.app"))
-                    status.setText("Appli Molotov non disponible.");
+                    reportStatus("Appli Molotov non disponible.");
             });
         }
         labels.add("Configurer un flux autorisé");
@@ -1069,7 +1068,7 @@ public final class MainActivity extends Activity {
             Source source = new Source(channels[i].label(), manifest.getText().toString().trim(),
                     license.getText().toString().trim(), confirm.isChecked());
             if (!source.playable()) {
-                status.setText("Source refusée : HTTPS et autorisation confirmée requis.");
+                reportStatus("Source refusée : HTTPS et autorisation confirmée requis.");
                 manifest.setError("Source HTTPS et confirmation requises");
                 return;
             }
@@ -1088,6 +1087,8 @@ public final class MainActivity extends Activity {
         interruptions = 0;
         rendered = false;
         firstFrameMs = -1;
+        playbackMetadata.setVisibility(View.VISIBLE);
+        status.setTextColor(0xffbac7d7);
         title.setText(s.label());
         caption.setVisibility(View.VISIBLE);
         heroChannel.setVisibility(View.GONE);

@@ -86,3 +86,7 @@ Mot-symbole Antenne.tv sans monogramme dans l'interface, suffixe or champagne (#
 - Opt-in explicite sur la surface d'API Media3 utilisée par le POC (corrige le contrôle lint V0.8), version Media3 inchangée.
 
 Les tests du SDK indépendant valident la lecture de catégories XMLTV et leur classement. À vérifier sur Xiaomi TV Stick : navigation D-pad, focus avec filtre favoris, transitions et mémoire, lecture native et DRM, aperçu muet et retour. Pas de nouveau flux de chaîne inclus.
+
+## V0.10 — Accueil épuré
+
+Le carrousel est immédiatement intégré au fond : suppression du titre « Chaînes », du compteur et de la ligne séparatrice sur l'accueil et dans Favoris. Le statut technique, le titre de la source et la commande plein écran restent visibles en lecture native. Les messages ponctuels des réglages et des redirections officielles sont désormais affichés sous forme de notifications brèves à l'écran lorsque la barre de lecture est masquée.
