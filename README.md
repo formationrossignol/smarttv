@@ -1,0 +1,41 @@
+# antenne. — Android TV POC
+
+Laboratoire expérimental pour déterminer si un lecteur Android TV peut lire les chaînes TF1 et M6 par Internet, sans antenne, tuner, serveur ou abonnement TV supplémentaire.
+
+## Ce que ce POC fait réellement
+
+- Interface TV cinéma : fond noir, accents champagne, typographie éditoriale, composition horizontale, image d’ambiance originale générée et incrustée, panneau translucide et dégradés discrets, focus D-pad animé de 130–170 ms, fondu vidéo de 210–220 ms, panneau laboratoire séparé et mode plein écran.
+- Lecture des deux échantillons de démonstration DASH (clair et Widevine) documentés par ExoPlayer, avec mesure du premier rendu, des interruptions et de la résolution.
+- 25 chaînes nationales gratuites et 2 chaînes bonus **sans flux de diffusion préconfiguré**. Pour chaque chaîne, un flux natif HTTPS peut être renseigné seulement avec autorisation; sinon l’app lance le service Android TV officiel quand il est installé, ou propose le site / Google Play / Molotov Basic si applicable. La redirection vers le direct spécifique dépend du diffuseur.
+- Les URL saisies restent en mémoire, et ne sont ni stockées ni envoyées à une télémétrie.
+- Tests de validation des sources et workflow de compilation APK.
+
+Le POC ne valide pas en lui-même l'accès natif à TF1/M6. Les deux démonstrations sont des vidéos de test et non des chaînes en direct. Aucun contournement DRM, aucune API privée ou récupération de jeton.
+
+## Compiler
+
+JDK 17, SDK 35, Gradle 8.11.1. Sans wrapper embarqué initialement. Installer les outils via leurs distributions officielles puis :
+
+```bash
+gradle :app:assembleDebug :app:lintDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+GitHub Actions compile un APK debug téléchargeable dans les artefacts du workflow. Ne pas traiter un build réussi comme une preuve de lecture des flux : exécuter le protocole dans [docs/validation.md](docs/validation.md).
+
+## Tests indépendants du SDK
+
+```bash
+mkdir -p /tmp/antenne-tests
+javac --release 17 -d /tmp/antenne-tests app/src/main/java/fr/antenne/poc/Source.java app/src/main/java/fr/antenne/poc/ChannelCatalog.java tests/SourceTest.java tests/CatalogTest.java
+java -cp /tmp/antenne-tests fr.antenne.poc.SourceTest
+java -cp /tmp/antenne-tests fr.antenne.poc.CatalogTest
+```
+
+Pour minimiser les dépendances, ce POC utilise des vues natives Android et Java 17 ; une migration Kotlin/Compose TV pourra être envisagée après le GO.
+
+## Catalogue v0.3 et aperçu
+
+Le catalogue contient les 25 services nationaux en clair de la TNT métropolitaine (numérotation [Arcom](https://www.arcom.fr/television-et-video-la-demande/la-numerotation-des-chaines)) et France 24 / TV5 Monde en bonus (hors numérotation nationale). Les pages d'atterrissage et identifiants d'applications proviennent des plateformes officielles et fiches Google Play. Le site ouvert n'est pas injecté dans un lecteur tiers. Une app installée peut s'ouvrir sur sa page d'accueil; aucune deeplink vers une chaîne n'est garantie.
+
+Aucun manifeste natif de ces chaînes n'a été validé. Les échantillons de démonstration sont distincts et accessibles dans Laboratoire. Sources propose les destinations officielles et permet de configurer la chaîne actuellement mise en surbrillance; aucun jeton ni compte n'est conservé. Le visuel alpin original est décoratif, hors programme, explicitement identifié comme aperçu d'ambiance. Les panneaux translucides sont rendus avec des gradients et bordures natifs, sans flou temps réel gourmand.
