@@ -12,6 +12,9 @@ final class UiIcon extends Drawable {
         c.scale(getBounds().width()/24f,getBounds().height()/24f);
         p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.7f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
         switch(kind){
+            case "Direct":
+                c.drawRoundRect(3,5,21,18,3,3,p);c.drawLine(8,21,16,21,p);
+                c.drawLine(12,18,12,21,p);break;
             case "Sources":
                 c.drawLine(4,6,20,6,p);c.drawLine(4,12,20,12,p);c.drawLine(4,18,20,18,p);
                 c.drawCircle(8,6,2,p);c.drawCircle(15,12,2,p);c.drawCircle(10,18,2,p);break;

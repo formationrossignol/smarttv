@@ -78,7 +78,7 @@ public final class MainActivity extends Activity {
     private int accent(int i) { return accents[i % accents.length]; }
     private FrameLayout stage;
     private LinearLayout.LayoutParams stageNormal;
-    private Button labToggle, fullscreen, sourceSettings;
+    private Button fullscreen, sourceSettings, directTab, guideTab, watchButton;
     private int focusedIndex;
     private HorizontalScrollView channelScroll;
     private final java.util.ArrayList<Button> channelButtons = new java.util.ArrayList<>();
@@ -105,20 +105,36 @@ public final class MainActivity extends Activity {
         wordmark.setTypeface(Typeface.create("serif", Typeface.NORMAL));
         wordmark.setLetterSpacing(-0.035f);
         top.addView(wordmark, new LinearLayout.LayoutParams(0, -2, 1));
-        mode = text("DIRECT", 12, accent(0));
-        mode.setLetterSpacing(.17f);
-        mode.setPadding(dp(14), 0, dp(18), 0);
+        mode = text("LABORATOIRE", 11, accent(0));
+        mode.setLetterSpacing(.10f);
+        mode.setPadding(0,0,dp(16),0);
+        mode.setVisibility(View.GONE);
         top.addView(mode);
-        sourceSettings = actionButton("Sources", () -> showProviderOptions(focusedIndex));
-        LinearLayout.LayoutParams sourceParams = new LinearLayout.LayoutParams(dp(105), dp(40));
-        sourceParams.rightMargin = dp(10);
-        top.addView(sourceSettings, sourceParams);
-        Button guideButton = actionButton("Guide TV", this::guideOptions);
-        LinearLayout.LayoutParams guideButtonParams = new LinearLayout.LayoutParams(dp(105), dp(40));
-        guideButtonParams.rightMargin = dp(10);
-        top.addView(guideButton, guideButtonParams);
-        labToggle = actionButton("Laboratoire", this::toggleLab);
-        top.addView(labToggle, new LinearLayout.LayoutParams(dp(145), dp(42)));
+        LinearLayout navigation = new LinearLayout(this);
+        navigation.setGravity(Gravity.CENTER_VERTICAL);
+        navigation.setPadding(dp(4),dp(3),dp(4),dp(3));
+        GradientDrawable navigationSurface = new GradientDrawable();
+        navigationSurface.setColor(0xff171b22);
+        navigationSurface.setCornerRadius(dp(24));
+        navigation.setBackground(navigationSurface);
+        directTab = navButton("Direct", true, () -> channelButtons.get(focusedIndex).requestFocus());
+        guideTab = navButton("Guide TV", false, this::showGuideOverview);
+        navigation.addView(directTab,new LinearLayout.LayoutParams(dp(102),dp(40)));
+        navigation.addView(guideTab,new LinearLayout.LayoutParams(dp(116),dp(40)));
+        top.addView(navigation,new LinearLayout.LayoutParams(-2,-2));
+        sourceSettings = navButton("Réglages",false,this::settingsMenu);
+        sourceSettings.setText("");
+        sourceSettings.setContentDescription("Réglages");
+        sourceSettings.setCompoundDrawables(null,null,null,null);
+        // Icon only: centred, using the same vector family.
+        sourceSettings.setBackground(new SettingsSurface(getResources().getDisplayMetrics().density,false));
+        sourceSettings.setOnFocusChangeListener((v,focused)->{
+            sourceSettings.setBackground(new SettingsSurface(getResources().getDisplayMetrics().density,focused));
+            sourceSettings.setScaleX(focused?1.04f:1f);sourceSettings.setScaleY(focused?1.04f:1f);
+        });
+        LinearLayout.LayoutParams settingsParams=new LinearLayout.LayoutParams(dp(46),dp(46));
+        settingsParams.leftMargin=dp(12);
+        top.addView(sourceSettings,settingsParams);
         root.addView(top, new LinearLayout.LayoutParams(-1, dp(58)));
 
         stage = new FrameLayout(this);
@@ -166,6 +182,19 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams pg = new LinearLayout.LayoutParams(-1, dp(7));
         pg.topMargin=dp(10);
         info.addView(guideProgress,pg);
+        watchButton = new Button(this);
+        watchButton.setId(View.generateViewId());
+        watchButton.setAllCaps(false);
+        watchButton.setTextSize(13);
+        watchButton.setGravity(Gravity.CENTER);
+        watchButton.setPadding(dp(15),0,dp(15),0);
+        watchButton.setStateListAnimator(null);
+        watchButton.setOnClickListener(v -> selectChannel(focusedIndex));
+        watchButton.setOnFocusChangeListener((v,f)->styleWatch(f));
+        LinearLayout.LayoutParams watchParams=new LinearLayout.LayoutParams(-2,dp(37));
+        watchParams.topMargin=dp(11);
+        info.addView(watchButton,watchParams);
+        styleWatch(false);
         FrameLayout.LayoutParams glassParams = new FrameLayout.LayoutParams(dp(368), -2, Gravity.BOTTOM | Gravity.START);
         glassParams.setMargins(dp(22), dp(16), dp(22), dp(18));
         stage.addView(info, glassParams);
@@ -190,11 +219,12 @@ public final class MainActivity extends Activity {
         status.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         status.setMaxWidth(dp(230));
         metadata.addView(status);
-        fullscreen = actionButton("Plein écran", this::toggleFullscreen);
+        fullscreen = navButton("Plein écran", false, this::toggleFullscreen);
         LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(dp(148), dp(42));
         fp.leftMargin = dp(14);
         metadata.addView(fullscreen, fp);
         fullscreen.setEnabled(false);
+        fullscreen.setVisibility(View.GONE);
         bottom.addView(metadata, new LinearLayout.LayoutParams(-1, -2));
 
         View rule = new View(this);
@@ -219,7 +249,10 @@ public final class MainActivity extends Activity {
                 updateChannelFocus(tile, index, focused);
                 if (focused) {
                     focusedIndex = index;
-                    channelScroll.smoothScrollTo(Math.max(0, tile.getLeft() - dp(22)), 0);
+                    int left=tile.getLeft()-dp(8), right=tile.getRight()+dp(8);
+                    int viewport=channelScroll.getWidth(), scroll=channelScroll.getScrollX();
+                    if(viewport>0&&left<scroll)channelScroll.smoothScrollTo(Math.max(0,left),0);
+                    else if(viewport>0&&right>scroll+viewport)channelScroll.smoothScrollTo(right-viewport,0);
                     if (player == null) preview(index);
                 }
             });
@@ -254,11 +287,17 @@ public final class MainActivity extends Activity {
             Button tile = channelButtons.get(i);
             if (i > 0) tile.setNextFocusLeftId(channelButtons.get(i-1).getId());
             if (i+1 < channelButtons.size()) tile.setNextFocusRightId(channelButtons.get(i+1).getId());
-            tile.setNextFocusUpId(sourceSettings.getId());
+            tile.setNextFocusUpId(watchButton.getId());
         }
-        sourceSettings.setNextFocusDownId(channelButtons.get(0).getId());
-        labToggle.setNextFocusDownId(channelButtons.get(0).getId());
-        guideButton.setNextFocusDownId(channelButtons.get(0).getId());
+        directTab.setNextFocusRightId(guideTab.getId());
+        guideTab.setNextFocusLeftId(directTab.getId());
+        guideTab.setNextFocusRightId(sourceSettings.getId());
+        sourceSettings.setNextFocusLeftId(guideTab.getId());
+        directTab.setNextFocusDownId(watchButton.getId());
+        guideTab.setNextFocusDownId(watchButton.getId());
+        sourceSettings.setNextFocusDownId(watchButton.getId());
+        watchButton.setNextFocusUpId(directTab.getId());
+        watchButton.setNextFocusDownId(channelButtons.get(0).getId());
         loadLogoCatalog();
         refreshLogos();
         preview(0);
@@ -268,11 +307,21 @@ public final class MainActivity extends Activity {
         ChannelCatalog.Channel c = catalog.get(index);
         int color=accent(index);
         mode.setTextColor(color);
+        watchButton.setVisibility(View.VISIBLE);
+        watchButton.setEnabled(true);
+        watchButton.setText(channels[index].playable()?"Regarder":"Ouvrir "+c.service());
+        watchButton.setNextFocusDownId(channelButtons.get(index).getId());
+        setViewingFocus(false);
+        styleWatch(watchButton.hasFocus());
         title.setText(c.name());
         caption.setText(channels[index].playable() ? "Source native renseignée" : "Via " + c.service() + " · Sélection de la chaîne dans le service");
         status.setTextColor(color);
         status.setText(channels[index].playable() ? "Lecteur intégré" : "Service officiel");
-        guidePanel.setBackground(tintedGlass(color,false,12));
+        GradientDrawable editorial = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.argb(218,18,24,34),Color.argb(178,13,16,22)});
+        editorial.setCornerRadius(dp(16));
+        editorial.setStroke(dp(1),Color.argb(75,150,164,188));
+        guidePanel.setBackground(editorial);
         guideProgress.setProgressTintList(ColorStateList.valueOf(color));
         long now=System.currentTimeMillis();
         ProgrammeGuide.Programme p=guide!=null?guide.current(c.name(),now):null;
@@ -316,7 +365,7 @@ public final class MainActivity extends Activity {
                 (int)(Color.blue(base)*(1-f)+Color.blue(color)*f));
     }
     private void updateChannelFocus(Button button,int index,boolean focused) {
-        button.setBackground(new SoftSurface(blend(0xff171c24,accent(index),.20f),accent(index),focused,getResources().getDisplayMetrics().density,14));
+        button.setBackground(new SoftSurface(blend(0xff171c24,accent(index),focused?.20f:.11f),accent(index),focused,getResources().getDisplayMetrics().density,14));
         button.animate().cancel();
         button.animate().scaleX(focused?1.045f:1f).scaleY(focused?1.045f:1f)
             .translationZ(focused?dp(8):0).setDuration(focused?170:130).start();
@@ -471,6 +520,70 @@ public final class MainActivity extends Activity {
         d.setStroke(dp(focused ? 2 : 1), focused ? GOLD : LINE);
         return d;
     }
+    private void setViewingFocus(boolean playback) {
+        if(watchButton==null||directTab==null||channelButtons.isEmpty()||fullscreen==null)return;
+        int target=playback?fullscreen.getId():watchButton.getId();
+        directTab.setNextFocusDownId(target);guideTab.setNextFocusDownId(target);sourceSettings.setNextFocusDownId(target);
+        for(Button tile:channelButtons)tile.setNextFocusUpId(target);
+        if(playback){fullscreen.setNextFocusUpId(directTab.getId());fullscreen.setNextFocusDownId(channelButtons.get(focusedIndex).getId());}
+    }
+    private void settingsMenu() {
+        new AlertDialog.Builder(this).setTitle("Réglages")
+            .setItems(new String[]{"Sources de "+catalog.get(focusedIndex).name(),"Configurer le guide TV",
+                    labOpen?"Masquer le laboratoire":"Laboratoire de lecture","Crédits des logos"},(d,w)->{
+                if(w==0)showProviderOptions(focusedIndex);
+                else if(w==1)guideOptions();
+                else if(w==2)toggleLab();
+                else logoCredits();
+            }).setNegativeButton("Retour",null).show();
+    }
+    private void showGuideOverview() {
+        java.util.ArrayList<String> entries=new java.util.ArrayList<>();
+        long now=System.currentTimeMillis();
+        for(ChannelCatalog.Channel c:catalog){
+            ProgrammeGuide.Programme p=guide==null?null:guide.current(c.name(),now);
+            String line=c.displayNumber()+"  "+c.name()+" — ";
+            if(p!=null)line+=clock(p.start)+" · "+p.title;
+            else line+="Programme non renseigné";
+            entries.add(line);
+        }
+        new AlertDialog.Builder(this).setTitle("Guide TV · En cours")
+            .setItems(entries.toArray(new String[0]),(d,w)->channelButtons.get(w).requestFocus())
+            .setNeutralButton("Configurer",(d,w)->guideOptions()).setNegativeButton("Retour",null).show();
+    }
+    private Button navButton(String label, boolean active, Runnable action) {
+        Button b=new Button(this);
+        b.setId(View.generateViewId());b.setAllCaps(false);b.setText(label);
+        b.setTextSize(13);b.setGravity(Gravity.CENTER);b.setPadding(dp(12),0,dp(12),0);
+        b.setStateListAnimator(null);b.setElevation(0);
+        b.setOnClickListener(v->action.run());
+        b.setOnFocusChangeListener((v,f)->styleNav(b,label,active,f));
+        styleNav(b,label,active,false);
+        return b;
+    }
+    private void styleNav(Button b,String label,boolean active,boolean focused) {
+        GradientDrawable g=new GradientDrawable();
+        g.setCornerRadius(dp(20));
+        g.setColor(focused?0xffe6ebf4:active?0xff303a4b:Color.TRANSPARENT);
+        if(focused)g.setStroke(dp(2),accent(focusedIndex));
+        int ink=focused?0xff10151e:active?INK:MUTED;
+        b.setBackground(g);b.setTextColor(ink);
+        b.setCompoundDrawables(new UiIcon(label,ink,dp(15)),null,null,null);
+        b.setCompoundDrawablePadding(dp(6));
+        b.animate().scaleX(focused?1.025f:1f).scaleY(focused?1.025f:1f).setDuration(150).start();
+    }
+    private void styleWatch(boolean focused) {
+        if(watchButton==null)return;
+        GradientDrawable g=new GradientDrawable();
+        g.setColor(focused?accent(focusedIndex):0xffedf1f8);
+        g.setCornerRadius(dp(19));
+        if(focused)g.setStroke(dp(2),0xfff9fbff);
+        watchButton.setBackground(g);
+        watchButton.setTextColor(0xff101722);
+        watchButton.setCompoundDrawables(new UiIcon("Regarder",0xff101722,dp(16)),null,null,null);
+        watchButton.setCompoundDrawablePadding(dp(7));
+        watchButton.animate().scaleX(focused?1.045f:1f).scaleY(focused?1.045f:1f).setDuration(170).start();
+    }
     private Button actionButton(String label, Runnable action) {
         Button b = new Button(this);
         b.setId(View.generateViewId());
@@ -532,13 +645,13 @@ public final class MainActivity extends Activity {
         labOpen = !labOpen;
         labPanel.animate().cancel();
         if (labOpen) {
-            mode.setText("LABORATOIRE");
+            mode.setVisibility(View.VISIBLE);
             labPanel.setAlpha(0f);
             labPanel.setTranslationY(dp(8));
             labPanel.setVisibility(View.VISIBLE);
             labPanel.animate().alpha(1f).translationY(0).setDuration(200).start();
         } else {
-            mode.setText("DIRECT");
+            mode.setVisibility(View.GONE);
             labPanel.animate().alpha(0f).translationY(dp(8)).setDuration(150)
                     .withEndAction(() -> { if (!labOpen) labPanel.setVisibility(View.GONE); }).start();
         }
@@ -583,6 +696,7 @@ public final class MainActivity extends Activity {
         stopPlayback();
         showIdle();
         fullscreen.setEnabled(false);
+        fullscreen.setVisibility(View.GONE);
         preview(i);
         metrics.setText("Première image —   |   Interruptions —   |   Résolution —");
         ChannelCatalog.Channel c = catalog.get(i);
@@ -678,6 +792,11 @@ public final class MainActivity extends Activity {
         guideDetails.setVisibility(View.GONE);
         showIdle();
         fullscreen.setEnabled(true);
+        fullscreen.setVisibility(View.VISIBLE);
+        boolean watchFocused=watchButton.hasFocus();
+        watchButton.setVisibility(View.GONE);
+        setViewingFocus(true);
+        if(watchFocused)fullscreen.requestFocus();
         status.setText("Initialisation de la lecture…");
         metrics.setText("Première image —   |   Interruptions 0   |   Résolution —");
         player = new ExoPlayer.Builder(this).build();
@@ -757,6 +876,7 @@ public final class MainActivity extends Activity {
         if (placeholder != null) {
             showIdle();
             fullscreen.setEnabled(false);
+            fullscreen.setVisibility(View.GONE);
             preview(focusedIndex);
         }
         super.onStop();

@@ -19,8 +19,7 @@ final class LogoPlate extends Drawable {
     }
     @Override public void draw(Canvas c){
         Rect b=getBounds();float inset=Math.min(b.width(),b.height())*.11f;
-        p.setColor(lightPlate?0xffe6e9ef:0xff202530);
-        c.drawRoundRect(new RectF(b),inset*1.6f,inset*1.6f,p);
+        if(lightPlate){p.setColor(0xffe6e9ef);c.drawRoundRect(new RectF(b),inset*1.6f,inset*1.6f,p);}
         float s=Math.min((b.width()-inset*2)/logo.getWidth(),(b.height()-inset*2)/logo.getHeight());
         float w=logo.getWidth()*s,h=logo.getHeight()*s;
         RectF dest=new RectF(b.exactCenterX()-w/2,b.exactCenterY()-h/2,b.exactCenterX()+w/2,b.exactCenterY()+h/2);

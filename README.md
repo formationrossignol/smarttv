@@ -58,3 +58,9 @@ Le pipeline essaye de télécharger les miniatures raster dans les assets de l'A
 Licences : [CC0](https://creativecommons.org/publicdomain/zero/1.0/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 Les commandes utilisent des icônes vectorielles dessinées nativement et des ombres directionnelles douces. Le focus reste contrasté pour une navigation à la télécommande. Le relief est un rendu statique local, sans flou temps réel du fond.
+
+## V0.6 — Navigation et hiérarchie visuelle
+
+Navigation simplifiée en onglets Direct et Guide TV, avec un réglage compact pour les sources et les outils de laboratoire. L'action principale est située dans le visuel du programme et ouvre le service choisi (ou le lecteur natif si une source autorisée a été renseignée). Le plein écran n'apparaît qu'en lecture native. Le Guide TV présente maintenant les chaînes et les programmes courants disponibles dans la grille importée, et donne accès à la configuration. Les touches directionnelles relient les onglets, l'action principale, le carrousel et les commandes de lecture ; le carrousel ne défile que lorsque la carte sort du champ visible.
+
+Les ombres neumorphiques sont réservées aux cartes ; les onglets sont plus plats et l'action principale est remplie. Les fonds redondants derrière les logos clairs sont retirés. Inspiration : [Android TV — Buttons](https://developer.android.com/design/ui/tv/guides/components/buttons), [Navigation on TV](https://developer.android.com/design/ui/tv/guides/foundations/navigation-on-tv), [Focus system](https://developer.android.com/design/ui/tv/guides/styles/focus-system). L'application a sa propre identité visuelle.
