@@ -11,7 +11,7 @@
         <package android:name="com.canal.android.canal"/>
         <package android:name="tv.molotov.app"/>
     </queries>
-    <application android:label="Antenne" android:theme="@style/AppTheme"
+    <application android:label="Antenne.tv" android:theme="@style/AppTheme"
         android:banner="@drawable/tv_banner" android:icon="@drawable/tv_icon"
         android:allowBackup="false" android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape">

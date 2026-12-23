@@ -1,4 +1,4 @@
-# antenne. — Android TV POC
+# Antenne.tv — Android TV POC
 
 Laboratoire expérimental pour déterminer si un lecteur Android TV peut lire les chaînes TF1 et M6 par Internet, sans antenne, tuner, serveur ou abonnement TV supplémentaire.
 
@@ -64,3 +64,9 @@ Les commandes utilisent des icônes vectorielles dessinées nativement et des om
 Navigation simplifiée en onglets Direct et Guide TV, avec un réglage compact pour les sources et les outils de laboratoire. L'action principale est située dans le visuel du programme et ouvre le service choisi (ou le lecteur natif si une source autorisée a été renseignée). Le plein écran n'apparaît qu'en lecture native. Le Guide TV présente maintenant les chaînes et les programmes courants disponibles dans la grille importée, et donne accès à la configuration. Les touches directionnelles relient les onglets, l'action principale, le carrousel et les commandes de lecture ; le carrousel ne défile que lorsque la carte sort du champ visible.
 
 Les ombres neumorphiques sont réservées aux cartes ; les onglets sont plus plats et l'action principale est remplie. Les fonds redondants derrière les logos clairs sont retirés. Inspiration : [Android TV — Buttons](https://developer.android.com/design/ui/tv/guides/components/buttons), [Navigation on TV](https://developer.android.com/design/ui/tv/guides/foundations/navigation-on-tv), [Focus system](https://developer.android.com/design/ui/tv/guides/styles/focus-system). L'application a sa propre identité visuelle.
+
+## V0.7 — Identité Antenne.tv
+
+Monogramme A original et mot-symbole bicolore (blanc et cyan), décliné sur le lanceur Android TV. Space Grotesk pour l'identité, Playfair Display pour le titre du programme et Manrope pour les contrôles et les chaînes. Les polices sont embarquées hors ligne ; leurs licences SIL OFL 1.1 sont dans [font-licenses](app/src/main/assets/font-licenses/). Le visuel d'ambiance ou du guide couvre toute la surface en mode navigation, avec des dégradés natifs pour conserver la lisibilité et sans panneau opaque devant le programme. Lors de la lecture intégrée, l'illustration disparaît au premier rendu. Les numéros sont retirés des libellés visuels mais conservés dans le catalogue et les descriptions accessibles.
+
+À vérifier sur appareil : lisibilité à distance, focus D-pad, contraste avec des illustrations très claires, transitions entre navigation et lecture native.

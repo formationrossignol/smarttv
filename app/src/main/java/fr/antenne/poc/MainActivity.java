@@ -50,7 +50,9 @@ public final class MainActivity extends Activity {
     private final Source[] channels = new Source[catalog.size()];
     private ExoPlayer player;
     private PlayerView playerView;
-    private TextView title, status, metrics, placeholder, caption, mode;
+    private TextView title, status, metrics, placeholder, caption, mode, heroChannel;
+    private Typeface uiRegular, uiBold, brandBold, editorialBold;
+    private static final int BRAND_CYAN=0xff76dcf5;
     private View idleArt, header, lower, labPanel, guidePanel;
     private ImageView artworkImage;
     private TextView guideDetails;
@@ -91,20 +93,53 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        uiRegular=getResources().getFont(R.font.manrope_regular);
+        uiBold=getResources().getFont(R.font.manrope_bold);
+        brandBold=getResources().getFont(R.font.space_grotesk_bold);
+        editorialBold=getResources().getFont(R.font.playfair_bold);
+        FrameLayout screen=new FrameLayout(this);
+        screen.setBackgroundColor(BACK);
+        FrameLayout artwork=new FrameLayout(this);
+        idleArt=artwork;
+        artworkImage=new ImageView(this);
+        artworkImage.setImageResource(R.drawable.evening_alps);
+        artworkImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        artworkImage.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        artwork.addView(artworkImage,new FrameLayout.LayoutParams(-1,-1));
+        View horizontalScrim=new View(this);
+        horizontalScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xe6090c11,0x50090c11,0x08090c11}));
+        artwork.addView(horizontalScrim,new FrameLayout.LayoutParams(-1,-1));
+        View verticalScrim=new View(this);
+        verticalScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xb8090c11,0x08090c11,0xd8090c11,0xff090c11}));
+        artwork.addView(verticalScrim,new FrameLayout.LayoutParams(-1,-1));
+        screen.addView(artwork,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BACK);
+        root.setBackgroundColor(Color.TRANSPARENT);
         root.setPadding(dp(36), dp(12), dp(36), dp(14));
-        setContentView(root);
+        screen.addView(root,new FrameLayout.LayoutParams(-1,-1));
+        setContentView(screen);
         for (int i=0; i<catalog.size(); i++) channels[i] = new Source(catalog.get(i).name(), null, null, false);
 
         LinearLayout top = new LinearLayout(this);
         header = top;
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView wordmark = text("antenne.", 34, INK);
-        wordmark.setTypeface(Typeface.create("serif", Typeface.NORMAL));
-        wordmark.setLetterSpacing(-0.035f);
-        top.addView(wordmark, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout identity=new LinearLayout(this);
+        identity.setGravity(Gravity.CENTER_VERTICAL);
+        BrandMark mark=new BrandMark(this);
+        LinearLayout.LayoutParams markParams=new LinearLayout.LayoutParams(dp(35),dp(35));
+        markParams.rightMargin=dp(8);
+        identity.addView(mark,markParams);
+        TextView wordmark=text("Antenne.tv",32,INK);
+        android.text.SpannableString brand=new android.text.SpannableString("Antenne.tv");
+        brand.setSpan(new android.text.style.ForegroundColorSpan(BRAND_CYAN),7,10,0);
+        wordmark.setText(brand);
+        wordmark.setTypeface(brandBold);
+        wordmark.setLetterSpacing(-0.055f);
+        identity.addView(wordmark);
+        top.addView(identity,new LinearLayout.LayoutParams(0,-2,1));
         mode = text("LABORATOIRE", 11, accent(0));
         mode.setLetterSpacing(.10f);
         mode.setPadding(0,0,dp(16),0);
@@ -114,7 +149,7 @@ public final class MainActivity extends Activity {
         navigation.setGravity(Gravity.CENTER_VERTICAL);
         navigation.setPadding(dp(4),dp(3),dp(4),dp(3));
         GradientDrawable navigationSurface = new GradientDrawable();
-        navigationSurface.setColor(0xff171b22);
+        navigationSurface.setColor(0xd91a222d);
         navigationSurface.setCornerRadius(dp(24));
         navigation.setBackground(navigationSurface);
         directTab = navButton("Direct", true, () -> channelButtons.get(focusedIndex).requestFocus());
@@ -138,8 +173,8 @@ public final class MainActivity extends Activity {
         root.addView(top, new LinearLayout.LayoutParams(-1, dp(58)));
 
         stage = new FrameLayout(this);
-        stage.setBackground(shape(Color.BLACK, false, 12));
-        stage.setClipToOutline(true);
+        stage.setBackgroundColor(Color.TRANSPARENT);
+        stage.setClipToOutline(false);
         stage.setClipChildren(true);
         stage.setClipToPadding(true);
         stageNormal = new LinearLayout.LayoutParams(-1, 0, 1);
@@ -149,54 +184,48 @@ public final class MainActivity extends Activity {
         playerView.setUseController(false);
         playerView.setFocusable(false);
         stage.addView(playerView, new FrameLayout.LayoutParams(-1, -1));
-        FrameLayout artwork = new FrameLayout(this);
-        idleArt = artwork;
-        ImageView background = new ImageView(this);
-        artworkImage = background;
-        background.setImageResource(R.drawable.evening_alps);
-        background.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        background.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        artwork.addView(background, new FrameLayout.LayoutParams(-1, -1));
-        View scrim = new View(this);
-        scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Color.argb(220,9,10,12), Color.argb(62,9,10,12), Color.argb(8,9,10,12)}));
-        artwork.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
-        stage.addView(artwork, new FrameLayout.LayoutParams(-1, -1));
+        playerView.setVisibility(View.INVISIBLE);
+        playerView.setShutterBackgroundColor(Color.TRANSPARENT);
 
         LinearLayout info = new LinearLayout(this);
         guidePanel = info;
         info.setOrientation(LinearLayout.VERTICAL);
-        info.setPadding(dp(20),dp(13),dp(20),dp(13));
-        info.setBackground(glass(false, 12));
-        info.setElevation(dp(8));
-        placeholder = text("TF1", 25, INK);
-        placeholder.setTypeface(Typeface.create("serif", Typeface.NORMAL));
+        info.setPadding(0,dp(6),dp(8),dp(6));
+        info.setBackgroundColor(Color.TRANSPARENT);
+        info.setElevation(0);
+        heroChannel=text("TF1",13,BRAND_CYAN);
+        heroChannel.setTypeface(uiBold);
+        heroChannel.setLetterSpacing(.08f);
+        info.addView(heroChannel);
+        placeholder = text("TF1", 36, INK);
+        placeholder.setTypeface(editorialBold);
         placeholder.setMaxLines(2);
         info.addView(placeholder);
-        guideDetails = text("", 12, MUTED);
+        guideDetails = text("", 13, 0xffc7d0dc);
         guideDetails.setMaxLines(2);
         info.addView(guideDetails);
         guideProgress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         guideProgress.setMax(100);
-        guideProgress.setProgressBackgroundTintList(ColorStateList.valueOf(0x447f8b9b));
-        LinearLayout.LayoutParams pg = new LinearLayout.LayoutParams(-1, dp(7));
+        guideProgress.setProgressBackgroundTintList(ColorStateList.valueOf(0x5593a0b0));
+        LinearLayout.LayoutParams pg = new LinearLayout.LayoutParams(dp(310), dp(6));
         pg.topMargin=dp(10);
         info.addView(guideProgress,pg);
         watchButton = new Button(this);
         watchButton.setId(View.generateViewId());
         watchButton.setAllCaps(false);
-        watchButton.setTextSize(13);
+        watchButton.setTextSize(14);
+        watchButton.setTypeface(uiBold);
         watchButton.setGravity(Gravity.CENTER);
         watchButton.setPadding(dp(15),0,dp(15),0);
         watchButton.setStateListAnimator(null);
         watchButton.setOnClickListener(v -> selectChannel(focusedIndex));
         watchButton.setOnFocusChangeListener((v,f)->styleWatch(f));
-        LinearLayout.LayoutParams watchParams=new LinearLayout.LayoutParams(-2,dp(37));
+        LinearLayout.LayoutParams watchParams=new LinearLayout.LayoutParams(-2,dp(40));
         watchParams.topMargin=dp(11);
         info.addView(watchButton,watchParams);
         styleWatch(false);
-        FrameLayout.LayoutParams glassParams = new FrameLayout.LayoutParams(dp(368), -2, Gravity.BOTTOM | Gravity.START);
-        glassParams.setMargins(dp(22), dp(16), dp(22), dp(18));
+        FrameLayout.LayoutParams glassParams = new FrameLayout.LayoutParams(dp(450), -2, Gravity.BOTTOM | Gravity.START);
+        glassParams.setMargins(dp(2),dp(8),dp(16),dp(14));
         stage.addView(info, glassParams);
 
         LinearLayout bottom = new LinearLayout(this);
@@ -206,11 +235,11 @@ public final class MainActivity extends Activity {
 
         LinearLayout metadata = new LinearLayout(this);
         metadata.setGravity(Gravity.CENTER_VERTICAL);
-        metadata.setPadding(0, dp(11), 0, dp(11));
+        metadata.setPadding(0,dp(6),0,dp(5));
         LinearLayout now = new LinearLayout(this);
         now.setOrientation(LinearLayout.VERTICAL);
-        title = text("Chaînes nationales", 22, INK);
-        title.setTypeface(Typeface.create("serif", Typeface.NORMAL));
+        title = text("Chaînes", 20, INK);
+        title.setTypeface(uiBold);
         caption = text("25 chaînes de la TNT · 2 chaînes bonus", 12, MUTED);
         now.addView(title);
         now.addView(caption);
@@ -228,7 +257,7 @@ public final class MainActivity extends Activity {
         bottom.addView(metadata, new LinearLayout.LayoutParams(-1, -2));
 
         View rule = new View(this);
-        rule.setBackgroundColor(LINE);
+        rule.setBackgroundColor(0x28d9e3ed);
         bottom.addView(rule, new LinearLayout.LayoutParams(-1, dp(1)));
 
         channelScroll = new HorizontalScrollView(this);
@@ -313,15 +342,14 @@ public final class MainActivity extends Activity {
         watchButton.setNextFocusDownId(channelButtons.get(index).getId());
         setViewingFocus(false);
         styleWatch(watchButton.hasFocus());
-        title.setText(c.name());
-        caption.setText(channels[index].playable() ? "Source native renseignée" : "Via " + c.service() + " · Sélection de la chaîne dans le service");
-        status.setTextColor(color);
-        status.setText(channels[index].playable() ? "Lecteur intégré" : "Service officiel");
-        GradientDrawable editorial = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.argb(218,18,24,34),Color.argb(178,13,16,22)});
-        editorial.setCornerRadius(dp(16));
-        editorial.setStroke(dp(1),Color.argb(75,150,164,188));
-        guidePanel.setBackground(editorial);
+        heroChannel.setVisibility(View.VISIBLE);
+        heroChannel.setText(c.name()+"  ·  "+(channels[index].playable()?"Lecteur intégré":c.service()));
+        heroChannel.setTextColor(color);
+        title.setText("Chaînes");
+        caption.setVisibility(View.GONE);
+        status.setTextColor(0xffbac7d7);
+        status.setText(catalog.size()+" chaînes");
+        guidePanel.setBackgroundColor(Color.TRANSPARENT);
         guideProgress.setProgressTintList(ColorStateList.valueOf(color));
         long now=System.currentTimeMillis();
         ProgrammeGuide.Programme p=guide!=null?guide.current(c.name(),now):null;
@@ -475,7 +503,7 @@ public final class MainActivity extends Activity {
     private void displayLogo(Button tile,Bitmap bitmap){
         LogoPlate logo=new LogoPlate(bitmap,dp(100),dp(40));
         tile.setGravity(Gravity.CENTER);
-        tile.setTextSize(12);
+        tile.setTextSize(13);
         tile.setCompoundDrawables(null,logo,null,null);
         tile.setCompoundDrawablePadding(dp(2));
     }
@@ -510,6 +538,7 @@ public final class MainActivity extends Activity {
         t.setText(value);
         t.setTextSize(sp);
         t.setTextColor(color);
+        t.setTypeface(uiRegular);
         t.setIncludeFontPadding(true);
         return t;
     }
@@ -542,7 +571,7 @@ public final class MainActivity extends Activity {
         long now=System.currentTimeMillis();
         for(ChannelCatalog.Channel c:catalog){
             ProgrammeGuide.Programme p=guide==null?null:guide.current(c.name(),now);
-            String line=c.displayNumber()+"  "+c.name()+" — ";
+            String line=c.name()+" — ";
             if(p!=null)line+=clock(p.start)+" · "+p.title;
             else line+="Programme non renseigné";
             entries.add(line);
@@ -554,7 +583,7 @@ public final class MainActivity extends Activity {
     private Button navButton(String label, boolean active, Runnable action) {
         Button b=new Button(this);
         b.setId(View.generateViewId());b.setAllCaps(false);b.setText(label);
-        b.setTextSize(13);b.setGravity(Gravity.CENTER);b.setPadding(dp(12),0,dp(12),0);
+        b.setTextSize(13);b.setTypeface(uiBold);b.setGravity(Gravity.CENTER);b.setPadding(dp(12),0,dp(12),0);
         b.setStateListAnimator(null);b.setElevation(0);
         b.setOnClickListener(v->action.run());
         b.setOnFocusChangeListener((v,f)->styleNav(b,label,active,f));
@@ -590,6 +619,7 @@ public final class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setText(label);
         b.setTextSize(13);
+        b.setTypeface(uiBold);
         b.setTextColor(INK);
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(8), 0, dp(8), 0);
@@ -602,15 +632,12 @@ public final class MainActivity extends Activity {
         Button b = new Button(this);
         b.setId(View.generateViewId());
         b.setAllCaps(false);
-        android.text.SpannableString label = new android.text.SpannableString(number + "    " + name);
-        label.setSpan(new android.text.style.ForegroundColorSpan(color), 0, number.length(), 0);
-        label.setSpan(new android.text.style.RelativeSizeSpan(.65f), 0, number.length(), 0);
-        b.setText(label);
+        b.setText(name);
         b.setContentDescription("Chaîne " + number + " " + name);
         b.setTextSize(17);
         b.setSingleLine(false);
         b.setMaxLines(2);
-        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        b.setTypeface(uiBold);
         b.setTextColor(INK);
         b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         b.setPadding(dp(10), 0, dp(10), 0);
@@ -682,6 +709,7 @@ public final class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
     private void showIdle() {
+        playerView.setVisibility(View.INVISIBLE);
         guidePanel.animate().cancel();
         guidePanel.setAlpha(1f);
         guidePanel.setVisibility(View.VISIBLE);
@@ -786,11 +814,14 @@ public final class MainActivity extends Activity {
         rendered = false;
         firstFrameMs = -1;
         title.setText(s.label());
+        caption.setVisibility(View.VISIBLE);
+        heroChannel.setVisibility(View.GONE);
         caption.setText(s.label().startsWith("Démo") ? "Échantillon public de démonstration • Pas une chaîne TNT" : "Source renseignée localement • Autorisation déclarée par l'utilisateur");
         placeholder.setText("Connexion au flux…");
         guideProgress.setVisibility(View.GONE);
         guideDetails.setVisibility(View.GONE);
         showIdle();
+        playerView.setVisibility(View.VISIBLE);
         fullscreen.setEnabled(true);
         fullscreen.setVisibility(View.VISIBLE);
         boolean watchFocused=watchButton.hasFocus();
@@ -861,6 +892,7 @@ public final class MainActivity extends Activity {
     private void stopPlayback() {
         if (guidePanel != null) guidePanel.animate().cancel();
         if (idleArt != null) idleArt.animate().cancel();
+        if (playerView != null) playerView.setVisibility(View.INVISIBLE);
         if (player != null) {
             ExoPlayer old = player;
             player = null;
