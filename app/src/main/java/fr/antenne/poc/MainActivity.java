@@ -35,6 +35,7 @@ import androidx.media3.common.VideoSize;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
 
+@androidx.media3.common.util.UnstableApi
 public final class MainActivity extends Activity {
     private static final int BACK = Color.rgb(12,13,15);
     private static final int PANEL = Color.rgb(22,24,26);
@@ -54,7 +55,18 @@ public final class MainActivity extends Activity {
     private Typeface uiRegular, uiBold, brandBold, editorialBold;
     private static final int BRAND_GOLD=0xffdfbe82;
     private View idleArt, header, lower, labPanel, guidePanel;
-    private ImageView artworkImage;
+    private ImageView artworkImage, artworkBack;
+    private FrameLayout photoLayer;
+    private View horizontalScrim, verticalScrim, ambientGlow;
+    private TextView clockView, nextView, previewLabel;
+    private Button favorite, favoritesTab, pauseControl, exitControl;
+    private LinearLayout playerControls;
+    private final java.util.Set<String> favorites=new java.util.HashSet<>();
+    private boolean favoritesOnly, previewEnabled, foreground;
+    private ExoPlayer previewPlayer;
+    private Runnable pendingPreview, previewTimeout, pendingPrefetch;
+    private final java.util.Map<String,java.util.List<java.util.function.Consumer<Bitmap>>> imageRequests=new java.util.HashMap<>();
+    private final Runnable hideControls=()->hidePlaybackControls();
     private TextView guideDetails;
     private ProgressBar guideProgress;
     private ProgrammeGuide guide;
@@ -69,6 +81,7 @@ public final class MainActivity extends Activity {
     };
     private final Runnable guideTick = new Runnable() {
         @Override public void run() {
+            if (clockView!=null) clockView.setText(clock(System.currentTimeMillis()));
             if (player == null && !isDestroyed()) preview(focusedIndex);
             tickHandler.postDelayed(this, 30000);
         }
@@ -97,23 +110,26 @@ public final class MainActivity extends Activity {
         uiBold=getResources().getFont(R.font.manrope_bold);
         brandBold=getResources().getFont(R.font.space_grotesk_bold);
         editorialBold=getResources().getFont(R.font.playfair_bold);
+        favorites.addAll(getPreferences(MODE_PRIVATE).getStringSet("favorites",java.util.Collections.emptySet()));
+        previewEnabled=getPreferences(MODE_PRIVATE).getBoolean("videoPreview",false);
         FrameLayout screen=new FrameLayout(this);
         screen.setBackgroundColor(BACK);
         FrameLayout artwork=new FrameLayout(this);
         idleArt=artwork;
-        artworkImage=new ImageView(this);
+        photoLayer=new FrameLayout(this);
+        artworkImage=newArtworkView();
+        artworkBack=newArtworkView();
         artworkImage.setImageResource(R.drawable.evening_alps);
-        artworkImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        artworkImage.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        artwork.addView(artworkImage,new FrameLayout.LayoutParams(-1,-1));
-        View horizontalScrim=new View(this);
-        horizontalScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xe6090c11,0x50090c11,0x08090c11}));
+        photoLayer.addView(artworkBack,new FrameLayout.LayoutParams(-1,-1));
+        photoLayer.addView(artworkImage,new FrameLayout.LayoutParams(-1,-1));
+        artwork.addView(photoLayer,new FrameLayout.LayoutParams(-1,-1));
+        horizontalScrim=new View(this);
+        verticalScrim=new View(this);
         artwork.addView(horizontalScrim,new FrameLayout.LayoutParams(-1,-1));
-        View verticalScrim=new View(this);
-        verticalScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xb8090c11,0x08090c11,0xd8090c11,0xff090c11}));
         artwork.addView(verticalScrim,new FrameLayout.LayoutParams(-1,-1));
+        ambientGlow=new View(this);
+        artwork.addView(ambientGlow,new FrameLayout.LayoutParams(-1,-1));
+        updateAmbience(0xff5d92ff,.4f);
         screen.addView(artwork,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -138,6 +154,10 @@ public final class MainActivity extends Activity {
         mode.setPadding(0,0,dp(16),0);
         mode.setVisibility(View.GONE);
         top.addView(mode);
+        clockView=text(clock(System.currentTimeMillis()),14,0xffd0d5df);
+        clockView.setTypeface(uiBold);
+        clockView.setPadding(0,0,dp(17),0);
+        top.addView(clockView);
         LinearLayout navigation = new LinearLayout(this);
         navigation.setGravity(Gravity.CENTER_VERTICAL);
         navigation.setPadding(dp(4),dp(3),dp(4),dp(3));
@@ -145,9 +165,11 @@ public final class MainActivity extends Activity {
         navigationSurface.setColor(0xd91a222d);
         navigationSurface.setCornerRadius(dp(24));
         navigation.setBackground(navigationSurface);
-        directTab = navButton("Direct", true, () -> channelButtons.get(focusedIndex).requestFocus());
+        directTab = navButton("Direct", true, () -> setFavoritesOnly(false));
+        favoritesTab=navButton("Favoris",false,()->setFavoritesOnly(true));
         guideTab = navButton("Guide TV", false, this::showGuideOverview);
         navigation.addView(directTab,new LinearLayout.LayoutParams(dp(102),dp(40)));
+        navigation.addView(favoritesTab,new LinearLayout.LayoutParams(dp(108),dp(40)));
         navigation.addView(guideTab,new LinearLayout.LayoutParams(dp(116),dp(40)));
         top.addView(navigation,new LinearLayout.LayoutParams(-2,-2));
         sourceSettings = navButton("Réglages",false,this::settingsMenu);
@@ -179,6 +201,15 @@ public final class MainActivity extends Activity {
         stage.addView(playerView, new FrameLayout.LayoutParams(-1, -1));
         playerView.setVisibility(View.INVISIBLE);
         playerView.setShutterBackgroundColor(Color.TRANSPARENT);
+        previewLabel=text("APERÇU SANS SON",10,INK);
+        previewLabel.setTypeface(uiBold);
+        previewLabel.setGravity(Gravity.CENTER);
+        previewLabel.setPadding(dp(10),dp(5),dp(10),dp(5));
+        previewLabel.setBackground(glass(false,10));
+        previewLabel.setVisibility(View.GONE);
+        FrameLayout.LayoutParams previewLabelParams=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END);
+        previewLabelParams.setMargins(0,dp(12),dp(12),0);
+        stage.addView(previewLabel,previewLabelParams);
 
         LinearLayout info = new LinearLayout(this);
         guidePanel = info;
@@ -203,6 +234,12 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams pg = new LinearLayout.LayoutParams(dp(310), dp(6));
         pg.topMargin=dp(10);
         info.addView(guideProgress,pg);
+        nextView=text("",12,0xffd4bd96);
+        nextView.setMaxLines(1);
+        nextView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        nextView.setPadding(0,dp(7),0,0);
+        nextView.setVisibility(View.GONE);
+        info.addView(nextView);
         watchButton = new Button(this);
         watchButton.setId(View.generateViewId());
         watchButton.setAllCaps(false);
@@ -213,13 +250,24 @@ public final class MainActivity extends Activity {
         watchButton.setStateListAnimator(null);
         watchButton.setOnClickListener(v -> selectChannel(focusedIndex));
         watchButton.setOnFocusChangeListener((v,f)->styleWatch(f));
-        LinearLayout.LayoutParams watchParams=new LinearLayout.LayoutParams(-2,dp(40));
-        watchParams.topMargin=dp(11);
-        info.addView(watchButton,watchParams);
+        LinearLayout heroActions=new LinearLayout(this);
+        heroActions.setGravity(Gravity.CENTER_VERTICAL);
+        heroActions.addView(watchButton,new LinearLayout.LayoutParams(-2,dp(40)));
+        favorite=navButton("Favori",false,this::toggleFavorite);
+        favorite.setText("");
+        favorite.setPadding(0,0,0,0);
+        favorite.setOnFocusChangeListener((v,f)->styleFavorite());
+        LinearLayout.LayoutParams starParams=new LinearLayout.LayoutParams(dp(42),dp(40));
+        starParams.leftMargin=dp(10);
+        heroActions.addView(favorite,starParams);
+        LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(-2,-2);
+        actionParams.topMargin=dp(11);
+        info.addView(heroActions,actionParams);
         styleWatch(false);
         FrameLayout.LayoutParams glassParams = new FrameLayout.LayoutParams(dp(450), -2, Gravity.BOTTOM | Gravity.START);
         glassParams.setMargins(dp(2),dp(8),dp(16),dp(14));
         stage.addView(info, glassParams);
+        buildPlaybackControls();
 
         LinearLayout bottom = new LinearLayout(this);
         lower = bottom;
@@ -266,7 +314,7 @@ public final class MainActivity extends Activity {
             final int index = i;
             ChannelCatalog.Channel entry = catalog.get(i);
             Button tile = channelButton(entry.displayNumber(), entry.name(), accent(i), () -> selectChannel(index));
-            tile.setOnLongClickListener(v -> { configure(index); return true; });
+            tile.setOnLongClickListener(v -> { toggleFavorite(); return true; });
             tile.setOnFocusChangeListener((v, focused) -> {
                 updateChannelFocus(tile, index, focused);
                 if (focused) {
@@ -275,7 +323,12 @@ public final class MainActivity extends Activity {
                     int viewport=channelScroll.getWidth(), scroll=channelScroll.getScrollX();
                     if(viewport>0&&left<scroll)channelScroll.smoothScrollTo(Math.max(0,left),0);
                     else if(viewport>0&&right>scroll+viewport)channelScroll.smoothScrollTo(right-viewport,0);
-                    if (player == null) preview(index);
+                    if (player == null) {
+                        preview(index); schedulePreview(index); schedulePrefetch(index);
+                    }
+                } else {
+                    stopPreview();
+
                 }
             });
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(134), dp(90));
@@ -311,19 +364,26 @@ public final class MainActivity extends Activity {
             if (i+1 < channelButtons.size()) tile.setNextFocusRightId(channelButtons.get(i+1).getId());
             tile.setNextFocusUpId(watchButton.getId());
         }
-        directTab.setNextFocusRightId(guideTab.getId());
-        guideTab.setNextFocusLeftId(directTab.getId());
+        directTab.setNextFocusRightId(favoritesTab.getId());
+        favoritesTab.setNextFocusLeftId(directTab.getId());
+        favoritesTab.setNextFocusRightId(guideTab.getId());
+        guideTab.setNextFocusLeftId(favoritesTab.getId());
         guideTab.setNextFocusRightId(sourceSettings.getId());
         sourceSettings.setNextFocusLeftId(guideTab.getId());
         directTab.setNextFocusDownId(watchButton.getId());
+        favoritesTab.setNextFocusDownId(watchButton.getId());
         guideTab.setNextFocusDownId(watchButton.getId());
         sourceSettings.setNextFocusDownId(watchButton.getId());
         watchButton.setNextFocusUpId(directTab.getId());
+        watchButton.setNextFocusRightId(favorite.getId());
+        favorite.setNextFocusLeftId(watchButton.getId());
+        favorite.setNextFocusUpId(favoritesTab.getId());
         watchButton.setNextFocusDownId(channelButtons.get(0).getId());
         loadLogoCatalog();
         refreshLogos();
         preview(0);
         channelButtons.get(0).requestFocus();
+        if(state==null)showSplash(screen);
     }
     private void preview(int index) {
         ChannelCatalog.Channel c = catalog.get(index);
@@ -338,33 +398,47 @@ public final class MainActivity extends Activity {
         heroChannel.setVisibility(View.VISIBLE);
         heroChannel.setText(c.name()+"  ·  "+(channels[index].playable()?"Lecteur intégré":c.service()));
         heroChannel.setTextColor(color);
-        title.setText("Chaînes");
+        favorite.setVisibility(View.VISIBLE);
+        favorite.setNextFocusDownId(channelButtons.get(index).getId());
+        styleFavorite();
+        title.setText(favoritesOnly?"Favoris":"Chaînes");
         caption.setVisibility(View.GONE);
         status.setTextColor(0xffbac7d7);
-        status.setText(catalog.size()+" chaînes");
+        status.setText((favoritesOnly?favorites.size():catalog.size())+" chaînes");
         guidePanel.setBackgroundColor(Color.TRANSPARENT);
         guideProgress.setProgressTintList(ColorStateList.valueOf(color));
         long now=System.currentTimeMillis();
         ProgrammeGuide.Programme p=guide!=null?guide.current(c.name(),now):null;
         ProgrammeGuide.Programme next=guide!=null?guide.next(c.name(),now):null;
+        nextView.setVisibility(View.GONE);
         guideDetails.setVisibility(View.VISIBLE);
         guideProgress.setVisibility(p!=null||demoGuide?View.VISIBLE:View.GONE);
         if(p!=null){
             placeholder.setText(p.title);
             String timing=clock(p.start)+" – "+clock(p.end)+" · "+p.progress(now)+" %";
-            guideDetails.setText(timing+(next!=null?"  |  Ensuite : "+next.title:""));
+            guideDetails.setText(timing+" · Aperçu illustratif");
+            if(next!=null){nextView.setText("Ensuite  "+clock(next.start)+"  ·  "+next.title);nextView.setVisibility(View.VISIBLE);}
             guideProgress.setProgress(p.progress(now),true);
-            showArtwork(p.image);
-            guideDetails.append(" · Aperçu illustratif");
+            showArtwork(p.image,Ambience.classify(p.category,c.name()));
         }else if(demoGuide){
-            placeholder.setText("Horizons alpins");
+            Ambience.Category demo=Ambience.classify(null,c.name());
+            if(c.name().equals("M6"))demo=Ambience.Category.ENTERTAINMENT;
+            switch(demo){
+                case CINEMA:placeholder.setText("Les lumières de la ville");break;
+                case SPORT:placeholder.setText("Au cœur du stade");break;
+                case NEWS:placeholder.setText("Le monde en images");break;
+                case ENTERTAINMENT:placeholder.setText("Scène ouverte");break;
+                default:placeholder.setText("Horizons alpins");
+            }
             guideDetails.setText("DÉMONSTRATION · Programme fictif · 42 %");
             guideProgress.setProgress(42,true);
-            showArtwork(null);
+            nextView.setText("Ensuite  ·  Programme fictif");
+            nextView.setVisibility(View.VISIBLE);
+            showArtwork(null,demo);
         }else{
             placeholder.setText(c.name());
             guideDetails.setText("Programme indisponible · Visuel d’ambiance");
-            showArtwork(null);
+            showArtwork(null,Ambience.classify(null,c.name()));
         }
     }
     private String clock(long millis) {
@@ -378,6 +452,9 @@ public final class MainActivity extends Activity {
         surface.setCornerRadius(dp(11));
         surface.setStroke(dp(focused?2:1),focused?BRAND_GOLD:0x1adfe5ee);
         button.setBackground(surface);
+        button.setElevation(focused?dp(3):0);
+        button.setOutlineAmbientShadowColor(BRAND_GOLD);
+        button.setOutlineSpotShadowColor(BRAND_GOLD);
         button.setTextColor(focused?INK:0xffc7cdd5);
         button.animate().cancel();
         button.animate().scaleX(focused?1.045f:1f).scaleY(focused?1.045f:1f)
@@ -417,15 +494,75 @@ public final class MainActivity extends Activity {
         }));
         d.show();
     }
-    private void showArtwork(String url) {
-        if(java.util.Objects.equals(currentArtwork,url))return;
-        currentArtwork=url; artworkImage.setImageResource(R.drawable.evening_alps);
+    private ImageView newArtworkView(){
+        ImageView view=new ImageView(this);
+        view.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return view;
+    }
+    private int artworkResource(Ambience.Category category){
+        switch(category){
+            case CINEMA:return R.drawable.ambience_cinema;
+            case SPORT:return R.drawable.ambience_sport;
+            case NEWS:return R.drawable.ambience_news;
+            case ENTERTAINMENT:return R.drawable.ambience_entertainment;
+            default:return R.drawable.evening_alps;
+        }
+    }
+    private void showArtwork(String url,Ambience.Category category){
+        String key=category.name()+"|"+(url==null?"":url);
+        if(java.util.Objects.equals(currentArtwork,key))return;
+        currentArtwork=key;
+        Bitmap cached=url==null?null:images.get(url);
+        if(cached!=null){crossfadeArtwork(cached,0);return;}
+        crossfadeArtwork(null,artworkResource(category));
         if(url!=null)fetchImage(url,b->{
-            if(java.util.Objects.equals(currentArtwork,url)){
-                artworkImage.setImageBitmap(b);
-                artworkImage.setAlpha(.4f);artworkImage.animate().alpha(1f).setDuration(220).start();
-            }
+            if(java.util.Objects.equals(currentArtwork,key)&&!isDestroyed())crossfadeArtwork(b,0);
         });
+    }
+    private void crossfadeArtwork(Bitmap bitmap,int resource){
+        artworkImage.animate().cancel();artworkBack.animate().cancel();
+        artworkImage.setAlpha(1f);
+        ImageView entering=artworkBack, leaving=artworkImage;
+        if(bitmap!=null)entering.setImageBitmap(bitmap);else entering.setImageResource(resource);
+        entering.setScaleX(1f);entering.setScaleY(1f);entering.setAlpha(0f);entering.bringToFront();
+        artworkImage=entering;artworkBack=leaving;
+        entering.animate().alpha(1f).setDuration(320).withEndAction(()->{
+            if(artworkImage!=entering)return;
+            leaving.setImageDrawable(null);
+            if(foreground&&player==null)entering.animate().scaleX(1.035f).scaleY(1.035f).setDuration(10000).start();
+        }).start();
+        Bitmap sample=bitmap;
+        if(sample==null&&entering.getDrawable() instanceof BitmapDrawable)sample=((BitmapDrawable)entering.getDrawable()).getBitmap();
+        if(sample!=null){
+            long r=0,g=0,b=0;int n=0;
+            for(int y=1;y<6;y++)for(int x=1;x<6;x++){
+                int px=sample.getPixel(Math.min(sample.getWidth()-1,x*sample.getWidth()/6),Math.min(sample.getHeight()-1,y*sample.getHeight()/6));
+                r+=Color.red(px);g+=Color.green(px);b+=Color.blue(px);n++;
+            }
+            int tint=Color.rgb((int)(r/n),(int)(g/n),(int)(b/n));
+            float brightness=(.2126f*Color.red(tint)+.7152f*Color.green(tint)+.0722f*Color.blue(tint))/255f;
+            updateAmbience(tint,brightness);
+        }
+    }
+    private void updateAmbience(int tint,float brightness){
+        int left=brightness>.55f?0xf0090c11:0xe6090c11;
+        horizontalScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{left,0x50090c11,0x08090c11}));
+        verticalScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0xb8090c11,0x08090c11,brightness>.55f?0xe4090c11:0xd8090c11,0xff090c11}));
+        ambientGlow.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{0x14000000|(tint&0x00ffffff),0x00000000,0x16000000|(tint&0x00ffffff)}));
+    }
+    private void schedulePrefetch(int index){
+        if(pendingPrefetch!=null)tickHandler.removeCallbacks(pendingPrefetch);
+        pendingPrefetch=()->{
+            if(!foreground||guide==null||player!=null)return;
+            for(int adjacent:new int[]{index-1,index+1})if(adjacent>=0&&adjacent<catalog.size()){
+                ProgrammeGuide.Programme p=guide.current(catalog.get(adjacent).name(),System.currentTimeMillis());
+                if(p!=null&&p.image!=null)fetchImage(p.image,b->{});
+            }
+        };
+        tickHandler.postDelayed(pendingPrefetch,600);
     }
     private void loadLogoCatalog() {
         try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(
@@ -495,14 +632,17 @@ public final class MainActivity extends Activity {
     }
     private void fetchImage(String url,java.util.function.Consumer<Bitmap> display) {
         Bitmap cached=images.get(url);if(cached!=null){display.accept(cached);return;}
-        if(!Source.https(url))return;
+        if(!Source.https(url)||network.isShutdown())return;
+        if(imageRequests.containsKey(url)){imageRequests.get(url).add(display);return;}
+        java.util.ArrayList<java.util.function.Consumer<Bitmap>> consumers=new java.util.ArrayList<>();
+        consumers.add(display);imageRequests.put(url,consumers);
         network.execute(()->{
             java.net.HttpURLConnection conn=null;
             try {
                 conn=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();
                 conn.setConnectTimeout(5000);conn.setReadTimeout(7000);
                 conn.setInstanceFollowRedirects(false);
-                conn.setRequestProperty("User-Agent","AntenneTV-POC/0.5 (https://github.com/formationrossignol/smarttv)");
+                conn.setRequestProperty("User-Agent","AntenneTV-POC/0.9 (https://github.com/formationrossignol/smarttv)");
                 if(conn.getResponseCode()!=200)return;
                 byte[] bytes;
                 try(java.io.InputStream in=conn.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
@@ -514,8 +654,11 @@ public final class MainActivity extends Activity {
                 if(opts.outWidth<=0||opts.outHeight<=0||opts.outWidth>16000||opts.outHeight>16000)return;
                 opts.inJustDecodeBounds=false;opts.inSampleSize=Math.max(1,(int)Math.ceil(Math.max(opts.outWidth,opts.outHeight)/1280.0));
                 Bitmap img=BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
-                if(img!=null){images.put(url,img);runOnUiThread(()->{if(!isDestroyed())display.accept(img);});}
-            }catch(Exception ignored){}finally{if(conn!=null)conn.disconnect();}
+                if(img!=null){images.put(url,img);runOnUiThread(()->{
+                    java.util.List<java.util.function.Consumer<Bitmap>> callbacks=imageRequests.remove(url);
+                    if(!isDestroyed()&&callbacks!=null)for(java.util.function.Consumer<Bitmap> callback:callbacks)callback.accept(img);
+                });}
+            }catch(Exception ignored){}finally{if(conn!=null)conn.disconnect();runOnUiThread(()->imageRequests.remove(url));}
         });
     }
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
@@ -538,18 +681,19 @@ public final class MainActivity extends Activity {
     private void setViewingFocus(boolean playback) {
         if(watchButton==null||directTab==null||channelButtons.isEmpty()||fullscreen==null)return;
         int target=playback?fullscreen.getId():watchButton.getId();
-        directTab.setNextFocusDownId(target);guideTab.setNextFocusDownId(target);sourceSettings.setNextFocusDownId(target);
+        directTab.setNextFocusDownId(target);favoritesTab.setNextFocusDownId(target);guideTab.setNextFocusDownId(target);sourceSettings.setNextFocusDownId(target);
         for(Button tile:channelButtons)tile.setNextFocusUpId(target);
         if(playback){fullscreen.setNextFocusUpId(directTab.getId());fullscreen.setNextFocusDownId(channelButtons.get(focusedIndex).getId());}
     }
     private void settingsMenu() {
         new AlertDialog.Builder(this).setTitle("Réglages")
             .setItems(new String[]{"Sources de "+catalog.get(focusedIndex).name(),"Configurer le guide TV",
-                    labOpen?"Masquer le laboratoire":"Laboratoire de lecture","Crédits des logos"},(d,w)->{
+                    labOpen?"Masquer le laboratoire":"Laboratoire de lecture","Crédits des logos",previewEnabled?"Désactiver les aperçus vidéo":"Activer les aperçus vidéo (sources autorisées)"},(d,w)->{
                 if(w==0)showProviderOptions(focusedIndex);
                 else if(w==1)guideOptions();
                 else if(w==2)toggleLab();
-                else logoCredits();
+                else if(w==3)logoCredits();
+                else {previewEnabled=!previewEnabled;getPreferences(MODE_PRIVATE).edit().putBoolean("videoPreview",previewEnabled).apply();if(!previewEnabled)stopPreview();}
             }).setNegativeButton("Retour",null).show();
     }
     private void showGuideOverview() {
@@ -558,12 +702,14 @@ public final class MainActivity extends Activity {
         for(ChannelCatalog.Channel c:catalog){
             ProgrammeGuide.Programme p=guide==null?null:guide.current(c.name(),now);
             String line=c.name()+" — ";
-            if(p!=null)line+=clock(p.start)+" · "+p.title;
+            if(p!=null){line+=clock(p.start)+"–"+clock(p.end)+" · "+p.title;
+                ProgrammeGuide.Programme next=guide.next(c.name(),now);
+                if(next!=null)line+="\nEnsuite "+clock(next.start)+" · "+next.title;}
             else line+="Programme non renseigné";
             entries.add(line);
         }
         new AlertDialog.Builder(this).setTitle("Guide TV · En cours")
-            .setItems(entries.toArray(new String[0]),(d,w)->channelButtons.get(w).requestFocus())
+            .setItems(entries.toArray(new String[0]),(d,w)->{if(favoritesOnly)setFavoritesOnly(false);channelButtons.get(w).requestFocus();})
             .setNeutralButton("Configurer",(d,w)->guideOptions()).setNegativeButton("Retour",null).show();
     }
     private Button navButton(String label, boolean active, Runnable action) {
@@ -577,6 +723,8 @@ public final class MainActivity extends Activity {
         return b;
     }
     private void styleNav(Button b,String label,boolean active,boolean focused) {
+        if(label.equals("Direct"))active=!favoritesOnly;
+        else if(label.equals("Favoris"))active=favoritesOnly;
         GradientDrawable g=new GradientDrawable();
         g.setCornerRadius(dp(20));
         g.setColor(focused?0xffe6ebf4:active?0xff303a4b:Color.TRANSPARENT);
@@ -658,6 +806,132 @@ public final class MainActivity extends Activity {
                 .setInterpolator(new DecelerateInterpolator(1.7f))
                 .setDuration(focused ? 170 : 130).start();
     }
+    private void styleFavorite(){
+        if(favorite==null)return;
+        boolean marked=favorites.contains(catalog.get(focusedIndex).name());
+        boolean focused=favorite.hasFocus();
+        GradientDrawable d=new GradientDrawable();d.setCornerRadius(dp(20));d.setColor(focused?BRAND_GOLD:0x552d333d);
+        d.setStroke(dp(1),marked||focused?BRAND_GOLD:0x66dfe5ee);
+        favorite.setBackground(d);
+        favorite.setCompoundDrawables(null,null,null,null);
+        favorite.setText(marked?"★":"☆");favorite.setTextColor(focused?0xff111722:marked?BRAND_GOLD:INK);
+        favorite.setTextSize(22);
+        favorite.setContentDescription(marked?"Retirer des favoris":"Ajouter aux favoris");
+    }
+    private void toggleFavorite(){
+        String name=catalog.get(focusedIndex).name();
+        if(!favorites.add(name))favorites.remove(name);
+        getPreferences(MODE_PRIVATE).edit().putStringSet("favorites",new java.util.HashSet<>(favorites)).apply();
+        styleFavorite();
+        if(favoritesOnly)setFavoritesOnly(!favorites.isEmpty());
+    }
+    private void setFavoritesOnly(boolean only){
+        if(only&&favorites.isEmpty()){
+            new AlertDialog.Builder(this).setTitle("Favoris").setMessage("Sélectionnez une chaîne puis l’étoile pour l’ajouter à vos favoris.").setPositiveButton("OK",null).show();return;
+        }
+        stopPreview();favoritesOnly=only;
+        int previous=-1,first=-1;
+        for(int i=0;i<channelButtons.size();i++){
+            Button tile=channelButtons.get(i);
+            boolean visible=!only||favorites.contains(catalog.get(i).name());
+            tile.setVisibility(visible?View.VISIBLE:View.GONE);
+            if(!visible)continue;
+            if(first<0)first=i;
+            tile.setNextFocusLeftId(previous>=0?channelButtons.get(previous).getId():tile.getId());
+            tile.setNextFocusRightId(tile.getId());
+            if(previous>=0)channelButtons.get(previous).setNextFocusRightId(tile.getId());
+            previous=i;
+        }
+        if(first<0)return;
+        if(channelButtons.get(focusedIndex).getVisibility()!=View.VISIBLE)focusedIndex=first;
+        styleNav(directTab,"Direct",!only,directTab.hasFocus());styleNav(favoritesTab,"Favoris",only,favoritesTab.hasFocus());
+        if(player==null)preview(focusedIndex);
+        channelButtons.get(focusedIndex).requestFocus();
+    }
+    private void showSplash(FrameLayout screen){
+        FrameLayout overlay=new FrameLayout(this);overlay.setBackgroundColor(0xff090c11);
+        overlay.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        TextView logo=text("Antenne.tv",45,INK);logo.setTypeface(brandBold);logo.setLetterSpacing(-.05f);
+        android.text.SpannableString span=new android.text.SpannableString("Antenne.tv");
+        span.setSpan(new android.text.style.ForegroundColorSpan(BRAND_GOLD),7,10,0);logo.setText(span);
+        overlay.addView(logo,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));screen.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
+        logo.setAlpha(0);logo.setScaleX(.96f);logo.setScaleY(.96f);
+        logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(360).start();
+        overlay.postDelayed(()->overlay.animate().alpha(0f).setDuration(260).withEndAction(()->{screen.removeView(overlay);}).start(),550);
+    }
+    private void schedulePreview(int index){
+        stopPreview();
+        if(!previewEnabled||!foreground||player!=null||!channels[index].playable())return;
+        pendingPreview=()->{
+            if(!foreground||!hasWindowFocus()||player!=null||!channelButtons.get(index).hasFocus())return;
+            startMutedPreview(channels[index]);
+        };
+        tickHandler.postDelayed(pendingPreview,2200);
+    }
+    private void startMutedPreview(Source source){
+        if(!source.playable()||player!=null)return;
+        int width=Math.min((int)(stage.getWidth()*.44f),stage.getHeight()*16/9);
+        if(width<dp(120))return;
+        playerView.setLayoutParams(new FrameLayout.LayoutParams(width,width*9/16,Gravity.RIGHT|Gravity.CENTER_VERTICAL));
+        playerView.setVisibility(View.VISIBLE);
+        ExoPlayer active=new ExoPlayer.Builder(this).build();previewPlayer=active;
+        active.setVolume(0f);
+        // Cap preview bandwidth and disable audio tracks completely; full playback has its own player.
+        active.setTrackSelectionParameters(active.getTrackSelectionParameters().buildUpon().setMaxVideoSize(640,360).setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,true).build());
+        playerView.setPlayer(active);
+        active.addListener(new Player.Listener(){
+            @Override public void onRenderedFirstFrame(){if(previewPlayer==active)previewLabel.setVisibility(View.VISIBLE);}
+            @Override public void onPlayerError(PlaybackException error){if(previewPlayer==active)stopPreview();}
+            @Override public void onPlaybackStateChanged(int state){if(previewPlayer==active&&state==Player.STATE_ENDED)stopPreview();}
+        });
+        active.setMediaItem(mediaItem(source));active.prepare();active.play();
+        previewTimeout=()->{if(previewPlayer==active)stopPreview();};
+        tickHandler.postDelayed(previewTimeout,15000);
+    }
+    private void stopPreview(){
+        if(pendingPreview!=null)tickHandler.removeCallbacks(pendingPreview);
+        if(previewTimeout!=null)tickHandler.removeCallbacks(previewTimeout);
+        pendingPreview=null;previewTimeout=null;
+        if(previewPlayer!=null){
+            ExoPlayer old=previewPlayer;previewPlayer=null;
+            playerView.setPlayer(null);old.release();
+            playerView.setVisibility(View.INVISIBLE);
+            playerView.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));
+        }
+        if(previewLabel!=null)previewLabel.setVisibility(View.GONE);
+    }
+    private void buildPlaybackControls(){
+        playerControls=new LinearLayout(this);playerControls.setGravity(Gravity.CENTER_VERTICAL);playerControls.setPadding(dp(16),dp(8),dp(16),dp(8));
+        playerControls.setBackground(glass(false,18));
+        pauseControl=navButton("Pause",false,()->{
+            if(player!=null){if(player.getPlayWhenReady())player.pause();else player.play();refreshPlaybackControls();resetControlTimeout();}
+        });
+        exitControl=navButton("Retour",false,this::toggleFullscreen);
+        playerControls.addView(pauseControl,new LinearLayout.LayoutParams(dp(122),dp(42)));
+        playerControls.addView(exitControl,new LinearLayout.LayoutParams(dp(112),dp(42)));
+        pauseControl.setOnFocusChangeListener((v,f)->refreshPlaybackControls());
+        pauseControl.setNextFocusRightId(exitControl.getId());exitControl.setNextFocusLeftId(pauseControl.getId());
+        FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);params.bottomMargin=dp(24);
+        stage.addView(playerControls,params);playerControls.setVisibility(View.GONE);
+    }
+    private void refreshPlaybackControls(){
+        if(player==null)return;
+        String label=player.getPlayWhenReady()?"Pause":"Lecture";
+        pauseControl.setText(label);
+        styleNav(pauseControl,label,false,pauseControl.hasFocus());
+    }
+    private void showPlaybackControls(){
+        if(!full||player==null)return;
+        refreshPlaybackControls();playerControls.setVisibility(View.VISIBLE);playerControls.setAlpha(0f);
+        playerControls.animate().alpha(1f).setDuration(150).start();pauseControl.requestFocus();resetControlTimeout();
+    }
+    private void resetControlTimeout(){tickHandler.removeCallbacks(hideControls);tickHandler.postDelayed(hideControls,4000);}
+    private void hidePlaybackControls(){
+        tickHandler.removeCallbacks(hideControls);
+        if(playerControls==null)return;
+        playerControls.animate().cancel();playerControls.setVisibility(View.GONE);
+        if(full)stage.requestFocus();
+    }
     private void toggleLab() {
         labOpen = !labOpen;
         labPanel.animate().cancel();
@@ -676,6 +950,7 @@ public final class MainActivity extends Activity {
     private void toggleFullscreen() {
         if (!full && player == null) return;
         full = !full;
+        if(!full)hidePlaybackControls();
         header.setVisibility(full ? View.GONE : View.VISIBLE);
         lower.setVisibility(full ? View.GONE : View.VISIBLE);
         stageNormal.topMargin = full ? 0 : dp(8);
@@ -685,16 +960,24 @@ public final class MainActivity extends Activity {
         if (full) {
             stage.setFocusableInTouchMode(true);
             stage.requestFocus();
+            showPlaybackControls();
         } else {
             stage.setFocusable(false);
             fullscreen.requestFocus();
         }
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        if (full && event.getAction() == KeyEvent.ACTION_DOWN
-                && (event.getKeyCode() == KeyEvent.KEYCODE_BACK || event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER)) {
-            toggleFullscreen();
-            return true;
+        if(!full&&player!=null&&event.getAction()==KeyEvent.ACTION_DOWN&&event.getKeyCode()==KeyEvent.KEYCODE_BACK){
+            stopPlayback();showIdle();fullscreen.setEnabled(false);fullscreen.setVisibility(View.GONE);
+            preview(focusedIndex);channelButtons.get(focusedIndex).requestFocus();return true;
+        }
+        if(full&&event.getAction()==KeyEvent.ACTION_DOWN){
+            int key=event.getKeyCode();
+            if(key==KeyEvent.KEYCODE_BACK){toggleFullscreen();return true;}
+            if(key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){
+                if(playerControls.getVisibility()!=View.VISIBLE){showPlaybackControls();return true;}
+                resetControlTimeout();
+            }
         }
         return super.dispatchKeyEvent(event);
     }
@@ -708,6 +991,7 @@ public final class MainActivity extends Activity {
         idleArt.setVisibility(View.VISIBLE);
     }
     private void selectChannel(int i) {
+        stopPreview();
         focusedIndex = i;
         Source src = channels[i];
         if (src.playable()) { play(src); return; }
@@ -797,8 +1081,9 @@ public final class MainActivity extends Activity {
     }
     private void play(Source s) {
         if (!s.playable()) return;
-        showArtwork(null);
+        stopPreview();
         stopPlayback();
+        showArtwork(null,Ambience.Category.DOCUMENTARY);
         started = SystemClock.elapsedRealtime();
         interruptions = 0;
         rendered = false;
@@ -810,6 +1095,8 @@ public final class MainActivity extends Activity {
         placeholder.setText("Connexion au flux…");
         guideProgress.setVisibility(View.GONE);
         guideDetails.setVisibility(View.GONE);
+        nextView.setVisibility(View.GONE);
+        favorite.setVisibility(View.GONE);
         showIdle();
         playerView.setVisibility(View.VISIBLE);
         fullscreen.setEnabled(true);
@@ -861,6 +1148,11 @@ public final class MainActivity extends Activity {
                 status.setText("Échec • " + error.getErrorCodeName());
             }
         });
+        active.setMediaItem(mediaItem(s));
+        active.prepare();
+        active.play();
+    }
+    private MediaItem mediaItem(Source s){
         MediaItem.Builder item = new MediaItem.Builder().setUri(s.manifest());
         String path = Uri.parse(s.manifest()).getPath();
         if (path != null && path.endsWith(".mpd")) item.setMimeType(MimeTypes.APPLICATION_MPD);
@@ -869,9 +1161,7 @@ public final class MainActivity extends Activity {
             item.setDrmConfiguration(new MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID)
                     .setLicenseUri(s.license()).build());
         }
-        active.setMediaItem(item.build());
-        active.prepare();
-        active.play();
+        return item.build();
     }
     private long firstFrameMs = -1;
     private void refreshMetrics(long ms, VideoSize size) {
@@ -882,6 +1172,7 @@ public final class MainActivity extends Activity {
     private void stopPlayback() {
         if (guidePanel != null) guidePanel.animate().cancel();
         if (idleArt != null) idleArt.animate().cancel();
+        if (artworkImage != null) artworkImage.animate().cancel();
         if (playerView != null) playerView.setVisibility(View.INVISIBLE);
         if (player != null) {
             ExoPlayer old = player;
@@ -890,9 +1181,23 @@ public final class MainActivity extends Activity {
             old.release();
         }
     }
-    @Override protected void onStart() { super.onStart(); tickHandler.removeCallbacks(guideTick); tickHandler.postDelayed(guideTick,30000); }
+    @Override protected void onStart() {
+        super.onStart(); foreground=true;
+        tickHandler.removeCallbacks(guideTick);tickHandler.post(guideTick);
+        if(!channelButtons.isEmpty()&&channelButtons.get(focusedIndex).hasFocus())schedulePreview(focusedIndex);
+    }
+    @Override public void onWindowFocusChanged(boolean hasFocus){
+        super.onWindowFocusChanged(hasFocus);
+        if(!hasFocus)stopPreview();
+        else if(foreground&&!channelButtons.isEmpty()&&channelButtons.get(focusedIndex).hasFocus())schedulePreview(focusedIndex);
+    }
     @Override protected void onStop() {
+        foreground=false;
         tickHandler.removeCallbacks(guideTick);
+        if(pendingPrefetch!=null)tickHandler.removeCallbacks(pendingPrefetch);
+        if(artworkImage!=null){artworkImage.animate().cancel();artworkImage.setAlpha(1f);}
+        if(artworkBack!=null){artworkBack.animate().cancel();artworkBack.setImageDrawable(null);}
+        stopPreview();hidePlaybackControls();
         if (full) toggleFullscreen();
         stopPlayback();
         if (placeholder != null) {
@@ -903,5 +1208,5 @@ public final class MainActivity extends Activity {
         }
         super.onStop();
     }
-    @Override protected void onDestroy() { tickHandler.removeCallbacks(guideTick); network.shutdownNow(); stopPlayback(); super.onDestroy(); }
+    @Override protected void onDestroy() { tickHandler.removeCallbacksAndMessages(null); network.shutdownNow(); stopPreview(); stopPlayback(); super.onDestroy(); }
 }

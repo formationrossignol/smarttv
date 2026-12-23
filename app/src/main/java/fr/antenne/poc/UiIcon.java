@@ -12,6 +12,14 @@ final class UiIcon extends Drawable {
         c.scale(getBounds().width()/24f,getBounds().height()/24f);
         p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.7f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
         switch(kind){
+            case "Favoris":
+            case "Favori":
+                Path star=new Path();
+                for(int i=0;i<10;i++){double a=-Math.PI/2+i*Math.PI/5;float r=i%2==0?10:4.7f;float x=12+(float)Math.cos(a)*r,y=12+(float)Math.sin(a)*r;if(i==0)star.moveTo(x,y);else star.lineTo(x,y);}star.close();c.drawPath(star,p);break;
+            case "Pause":
+                c.drawLine(9,5,9,19,p);c.drawLine(15,5,15,19,p);break;
+            case "Retour":
+                c.drawLine(20,12,4,12,p);c.drawLine(4,12,10,6,p);c.drawLine(4,12,10,18,p);break;
             case "Direct":
                 c.drawRoundRect(3,5,21,18,3,3,p);c.drawLine(8,21,16,21,p);
                 c.drawLine(12,18,12,21,p);break;

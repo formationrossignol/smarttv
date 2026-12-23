@@ -47,3 +47,11 @@ Ne jamais mettre de jetons, secrets, cookies, manifestes privés ou identifiants
 - Option Molotov Basic : exclusivement pour les chaînes figurant dans la [liste officielle gratuite](https://aide.molotov.tv/hc/fr/articles/7729126838673-Offre-de-base-de-Molotov-gratuite), en France métropolitaine. Pour LCP / Public Sénat et TV5 Monde, route france.tv (pas de promesse Molotov Basic).
 - Tester les 27 positions et la navigation par défilement horizontal. Vérifier indépendamment la présence et le lancement TV des applications réelles; les ID Google Play ne garantissent pas la disponibilité sur chaque modèle.
 - L'image d'ambiance est générée, non issue des chaînes ni d'un EPG. Vérifier le masquage de l'image lors de la première frame réelle, les effets de contraste des panneaux et le focus sur télécommande.
+
+### V0.9 — Parcours visuel
+
+1. Démarrer l'application : logo animé, horloge, carte sélectionnée, titre de démonstration. Naviguer entre TF1, M6 et une chaîne d'actualité ; vérifier que le visuel d'ambiance change sans flash sombre.
+2. Marquer deux chaînes par l'étoile ou un appui long, ouvrir Favoris, retirer une chaîne, redémarrer et vérifier les favoris conservés. Depuis Guide TV, ouvrir une chaîne non favorite.
+3. Importer une grille autorisée avec catégories et images ; vérifier le programme actuel, sa progression et le programme suivant. Tester une image absente et une image claire ou sombre.
+4. Activer les aperçus dans Réglages, configurer uniquement un manifeste autorisé. Après le retour à l'accueil, maintenir le focus deux secondes : aperçu silencieux. Changer de chaîne, ouvrir un dialogue, attendre quinze secondes ou lancer la lecture : l'aperçu doit être libéré. Une chaîne sans manifeste ne doit pas déclencher de vidéo.
+5. Lire un échantillon de laboratoire, passer en plein écran ; les contrôles doivent disparaître après quatre secondes, réapparaître au D-pad et permettre pause, reprise et sortie. Retour doit interrompre la lecture en mode navigation.

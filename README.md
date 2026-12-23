@@ -27,7 +27,7 @@ GitHub Actions compile un APK debug téléchargeable dans les artefacts du workf
 
 ```bash
 mkdir -p /tmp/antenne-tests
-javac --release 17 -d /tmp/antenne-tests app/src/main/java/fr/antenne/poc/Source.java app/src/main/java/fr/antenne/poc/ChannelCatalog.java app/src/main/java/fr/antenne/poc/ProgrammeGuide.java tests/SourceTest.java tests/CatalogTest.java tests/GuideTest.java
+javac --release 17 -d /tmp/antenne-tests app/src/main/java/fr/antenne/poc/Source.java app/src/main/java/fr/antenne/poc/ChannelCatalog.java app/src/main/java/fr/antenne/poc/ProgrammeGuide.java app/src/main/java/fr/antenne/poc/Ambience.java tests/SourceTest.java tests/CatalogTest.java tests/GuideTest.java
 java -cp /tmp/antenne-tests fr.antenne.poc.SourceTest
 java -cp /tmp/antenne-tests fr.antenne.poc.CatalogTest
 java -cp /tmp/antenne-tests fr.antenne.poc.GuideTest
@@ -74,3 +74,15 @@ Monogramme A original et mot-symbole bicolore (blanc et cyan), décliné sur le 
 ## V0.8 — Champagne et carrousel discret
 
 Mot-symbole Antenne.tv sans monogramme dans l'interface, suffixe or champagne (#DFBE82). Le monogramme est conservé uniquement pour l'icône et le bandeau du lanceur Android TV. Le carrousel laisse apparaître les couleurs authentiques des logos : surfaces neutres et translucides, trait discret, sélection agrandie avec filet champagne. Le texte des chaînes est centré et les logos plus grands. Les couleurs spécifiques aux chaînes restent utilisées pour l'information de programme et la progression.
+
+## V0.9 — Navigation immersive
+
+- Images de programme XMLTV (si disponibles), sinon cinq illustrations d'ambiance originales générées : documentaire, cinéma, sport, actualités et divertissement. La catégorie XMLTV est lue quand elle existe ; les chaînes thématiques orientent le fallback. Les scènes locales sont illustratives, pas des captures du direct.
+- Fondu croisé de 320 ms, zoom léger (3,5 % sur 10 s), dégradés adaptés à la luminosité et aux couleurs échantillonnées de la photo, préchargement des deux voisins après 600 ms. Cache mémoire borné, requêtes d'images dédupliquées ; aucune requête de guide automatique.
+- Horloge Europe/Paris actualisée toutes les 30 s, mini-guide (horaires, progression, programme suivant), titres fictifs explicitement identifiés dans le mode démonstration.
+- Favoris locaux persistants : étoile près de l'action principale, ou appui long sur une chaîne ; onglet Favoris montre uniquement les chaînes marquées. Aucun compte ni télémétrie.
+- Aperçu silencieux en option (Réglages), uniquement pour une source native renseignée et déclarée autorisée. Après 2,2 s de focus sur une carte ; arrêt après 15 s, au changement de focus, à la perte de la fenêtre ou au passage en lecture. Un seul lecteur actif à la fois ; sélection vidéo plafonnée à 640×360 en aperçu lorsque la piste le permet. Le son est désactivé. Les applications externes ne sont jamais lancées automatiquement.
+- Écran de démarrage animé, focus champagne, commandes plein écran translucides lecture/pause et retour (masquées après quatre secondes, réaffichées via les touches directionnelles ou OK). Retour sort du plein écran puis arrête la lecture.
+- Opt-in explicite sur la surface d'API Media3 utilisée par le POC (corrige le contrôle lint V0.8), version Media3 inchangée.
+
+Les tests du SDK indépendant valident la lecture de catégories XMLTV et leur classement. À vérifier sur Xiaomi TV Stick : navigation D-pad, focus avec filtre favoris, transitions et mémoire, lecture native et DRM, aperçu muet et retour. Pas de nouveau flux de chaîne inclus.

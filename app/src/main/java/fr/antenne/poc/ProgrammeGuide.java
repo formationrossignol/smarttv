@@ -16,10 +16,10 @@ public final class ProgrammeGuide {
     private static final int MAX_XML = 12 * 1024 * 1024;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("uuuuMMddHHmmss Z", Locale.ROOT);
     public static final class Programme {
-        public final String title, image;
+        public final String title, image, category;
         public final long start, end;
-        Programme(String title, String image, long start, long end) {
-            this.title=title; this.image=image; this.start=start; this.end=end;
+        Programme(String title, String image, String category, long start, long end) {
+            this.title=title; this.image=image; this.category=category; this.start=start; this.end=end;
         }
         public int progress(long now) {
             return (int)Math.max(0, Math.min(100, 100.0 * (now-start)/(end-start)));
@@ -87,7 +87,7 @@ public final class ProgrammeGuide {
         reader.setEntityResolver((publicId,systemId)->{throw new SAXException("Entité externe interdite");});
         ProgrammeGuide guide=new ProgrammeGuide();
         reader.setContentHandler(new DefaultHandler(){
-            String id,title,art,field; Station station;
+            String id,title,art,field,category; Station station;
             long start,end; int depth=0,fieldDepth=0,count=0;
             final StringBuilder content=new StringBuilder();
             @Override public void startElement(String uri,String local,String tag,Attributes a) throws SAXException {
@@ -96,11 +96,11 @@ public final class ProgrammeGuide {
                     id=a.getValue("id"); station=new Station(); title=null; art=null;
                 } else if(depth==2&&tag.equals("programme")){
                     if(++count>25000) throw new SAXException("Trop de programmes");
-                    station=null; id=a.getValue("channel"); title=null; art=null;
+                    station=null; id=a.getValue("channel"); title=null; art=null; category=null;
                     start=time(a.getValue("start"));end=time(a.getValue("stop"));
                 } else if(depth==3&&id!=null){
                     if(tag.equals("icon")){String u=image(a.getValue("src"));if(station!=null&&station.logo==null)station.logo=u;else if(station==null&&art==null)art=u;}
-                    if((station!=null&&tag.equals("display-name"))||(station==null&&tag.equals("title"))){
+                    if((station!=null&&tag.equals("display-name"))||(station==null&&(tag.equals("title")||tag.equals("category")))){
                         field=tag;fieldDepth=depth;content.setLength(0);
                     }
                 }
@@ -112,14 +112,15 @@ public final class ProgrammeGuide {
                 if(depth==fieldDepth&&tag.equals(field)){
                     String value=content.toString().trim();
                     if(station!=null&&!value.isEmpty())station.names.add(value);
-                    if(station==null&&title==null&&!value.isEmpty())title=value;
+                    if(station==null&&tag.equals("title")&&title==null&&!value.isEmpty())title=value;
+                    if(station==null&&tag.equals("category")&&category==null&&!value.isEmpty())category=value;
                     field=null;
                 }
                 if(depth==2&&tag.equals("channel")&&id!=null&&station!=null)guide.stations.put(id,station);
                 if(depth==2&&tag.equals("programme")&&id!=null&&title!=null&&start>=0&&end>start){
                     List<Programme> list=guide.programmes.get(id);
                     if(list==null){list=new ArrayList<>();guide.programmes.put(id,list);}
-                    list.add(new Programme(title,art,start,end));
+                    list.add(new Programme(title,art,category,start,end));
                 }
                 if(depth==2){id=null;station=null;field=null;}
                 depth--;
