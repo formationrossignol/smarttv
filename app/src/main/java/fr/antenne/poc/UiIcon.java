@@ -20,9 +20,12 @@ final class UiIcon extends Drawable {
                 c.drawLine(9,5,9,19,p);c.drawLine(15,5,15,19,p);break;
             case "Retour":
                 c.drawLine(20,12,4,12,p);c.drawLine(4,12,10,6,p);c.drawLine(4,12,10,18,p);break;
+            case "Info":
+                c.drawCircle(12,12,9,p);c.drawLine(12,11,12,17,p);c.drawCircle(12,7,0.6f,p);break;
             case "Direct":
                 c.drawRoundRect(3,5,21,18,3,3,p);c.drawLine(8,21,16,21,p);
                 c.drawLine(12,18,12,21,p);break;
+            case "Configurer":
             case "Sources":
                 c.drawLine(4,6,20,6,p);c.drawLine(4,12,20,12,p);c.drawLine(4,18,20,18,p);
                 c.drawCircle(8,6,2,p);c.drawCircle(15,12,2,p);c.drawCircle(10,18,2,p);break;

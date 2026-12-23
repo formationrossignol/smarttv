@@ -58,7 +58,7 @@ public final class MainActivity extends Activity {
     private ImageView artworkImage, artworkBack;
     private FrameLayout photoLayer;
     private View horizontalScrim, verticalScrim, ambientGlow;
-    private TextView clockView, nextView, previewLabel;
+    private TextView clockView, nextView, previewLabel, playbackLabel;
     private Button favorite, favoritesTab, pauseControl, exitControl;
     private LinearLayout playerControls;
     private final java.util.Set<String> favorites=new java.util.HashSet<>();
@@ -142,7 +142,7 @@ public final class MainActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         header = top;
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView wordmark=text("Antenne.tv",32,INK);
+        TextView wordmark=text("Antenne.tv",30,INK);
         android.text.SpannableString brand=new android.text.SpannableString("Antenne.tv");
         brand.setSpan(new android.text.style.ForegroundColorSpan(BRAND_GOLD),7,10,0);
         wordmark.setText(brand);
@@ -154,24 +154,20 @@ public final class MainActivity extends Activity {
         mode.setPadding(0,0,dp(16),0);
         mode.setVisibility(View.GONE);
         top.addView(mode);
-        clockView=text(clock(System.currentTimeMillis()),14,0xffd0d5df);
-        clockView.setTypeface(uiBold);
-        clockView.setPadding(0,0,dp(17),0);
-        top.addView(clockView);
+        clockView=text(clock(System.currentTimeMillis()),12,0xffd0d5df);
+        clockView.setTypeface(uiRegular);
+        clockView.setPadding(dp(20),0,dp(8),0);
         LinearLayout navigation = new LinearLayout(this);
         navigation.setGravity(Gravity.CENTER_VERTICAL);
-        navigation.setPadding(dp(4),dp(3),dp(4),dp(3));
-        GradientDrawable navigationSurface = new GradientDrawable();
-        navigationSurface.setColor(0xd91a222d);
-        navigationSurface.setCornerRadius(dp(24));
-        navigation.setBackground(navigationSurface);
+        navigation.setPadding(0,0,0,0);
         directTab = navButton("Direct", true, () -> setFavoritesOnly(false));
         favoritesTab=navButton("Favoris",false,()->setFavoritesOnly(true));
         guideTab = navButton("Guide TV", false, this::showGuideOverview);
-        navigation.addView(directTab,new LinearLayout.LayoutParams(dp(102),dp(40)));
-        navigation.addView(favoritesTab,new LinearLayout.LayoutParams(dp(108),dp(40)));
-        navigation.addView(guideTab,new LinearLayout.LayoutParams(dp(116),dp(40)));
+        navigation.addView(directTab,new LinearLayout.LayoutParams(dp(82),dp(40)));
+        navigation.addView(favoritesTab,new LinearLayout.LayoutParams(dp(90),dp(40)));
+        navigation.addView(guideTab,new LinearLayout.LayoutParams(dp(94),dp(40)));
         top.addView(navigation,new LinearLayout.LayoutParams(-2,-2));
+        top.addView(clockView);
         sourceSettings = navButton("Réglages",false,this::settingsMenu);
         sourceSettings.setText("");
         sourceSettings.setContentDescription("Réglages");
@@ -182,7 +178,7 @@ public final class MainActivity extends Activity {
             sourceSettings.setBackground(new SettingsSurface(getResources().getDisplayMetrics().density,focused));
             sourceSettings.setScaleX(focused?1.04f:1f);sourceSettings.setScaleY(focused?1.04f:1f);
         });
-        LinearLayout.LayoutParams settingsParams=new LinearLayout.LayoutParams(dp(46),dp(46));
+        LinearLayout.LayoutParams settingsParams=new LinearLayout.LayoutParams(dp(42),dp(42));
         settingsParams.leftMargin=dp(12);
         top.addView(sourceSettings,settingsParams);
         root.addView(top, new LinearLayout.LayoutParams(-1, dp(58)));
@@ -221,9 +217,10 @@ public final class MainActivity extends Activity {
         heroChannel.setTypeface(uiBold);
         heroChannel.setLetterSpacing(.08f);
         info.addView(heroChannel);
-        placeholder = text("TF1", 36, INK);
+        placeholder = text("TF1", 42, INK);
         placeholder.setTypeface(editorialBold);
         placeholder.setMaxLines(2);
+        placeholder.setEllipsize(android.text.TextUtils.TruncateAt.END);
         info.addView(placeholder);
         guideDetails = text("", 13, 0xffc7d0dc);
         guideDetails.setMaxLines(2);
@@ -231,10 +228,10 @@ public final class MainActivity extends Activity {
         guideProgress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         guideProgress.setMax(100);
         guideProgress.setProgressBackgroundTintList(ColorStateList.valueOf(0x5593a0b0));
-        LinearLayout.LayoutParams pg = new LinearLayout.LayoutParams(dp(310), dp(6));
+        LinearLayout.LayoutParams pg = new LinearLayout.LayoutParams(dp(300), dp(4));
         pg.topMargin=dp(10);
         info.addView(guideProgress,pg);
-        nextView=text("",12,0xffd4bd96);
+        nextView=text("",12,0xffc7cbd3);
         nextView.setMaxLines(1);
         nextView.setEllipsize(android.text.TextUtils.TruncateAt.END);
         nextView.setPadding(0,dp(7),0,0);
@@ -264,7 +261,7 @@ public final class MainActivity extends Activity {
         actionParams.topMargin=dp(11);
         info.addView(heroActions,actionParams);
         styleWatch(false);
-        FrameLayout.LayoutParams glassParams = new FrameLayout.LayoutParams(dp(450), -2, Gravity.BOTTOM | Gravity.START);
+        FrameLayout.LayoutParams glassParams = new FrameLayout.LayoutParams(Math.min(dp(510),(int)(getResources().getDisplayMetrics().widthPixels*.56f)), -2, Gravity.BOTTOM | Gravity.START);
         glassParams.setMargins(dp(2),dp(8),dp(16),dp(14));
         stage.addView(info, glassParams);
         buildPlaybackControls();
@@ -395,7 +392,7 @@ public final class MainActivity extends Activity {
         styleWatch(watchButton.hasFocus());
         heroChannel.setVisibility(View.VISIBLE);
         heroChannel.setText(c.name()+"  ·  "+(channels[index].playable()?"Lecteur intégré":c.service()));
-        heroChannel.setTextColor(color);
+        heroChannel.setTextColor(BRAND_GOLD);
         favorite.setVisibility(View.VISIBLE);
         favorite.setNextFocusDownId(channelButtons.get(index).getId());
         styleFavorite();
@@ -416,15 +413,8 @@ public final class MainActivity extends Activity {
             guideProgress.setProgress(p.progress(now),true);
             showArtwork(p.image,Ambience.classify(p.category,c.name()));
         }else if(demoGuide){
-            Ambience.Category demo=Ambience.classify(null,c.name());
-            if(c.name().equals("M6"))demo=Ambience.Category.ENTERTAINMENT;
-            switch(demo){
-                case CINEMA:placeholder.setText("Les lumières de la ville");break;
-                case SPORT:placeholder.setText("Au cœur du stade");break;
-                case NEWS:placeholder.setText("Le monde en images");break;
-                case ENTERTAINMENT:placeholder.setText("Scène ouverte");break;
-                default:placeholder.setText("Horizons alpins");
-            }
+            Ambience.Category demo=demoCategory(c);
+            placeholder.setText(demoTitle(c));
             guideDetails.setText("DÉMONSTRATION · Programme fictif · 42 %");
             guideProgress.setProgress(42,true);
             nextView.setText("Ensuite  ·  Programme fictif");
@@ -441,19 +431,13 @@ public final class MainActivity extends Activity {
             .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
     }
     private void updateChannelFocus(Button button,int index,boolean focused) {
-        GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            focused ? new int[]{0xdb343b45,0xec171b23}
-                    : new int[]{0x243b4654,0x1410151d});
-        surface.setCornerRadius(dp(11));
-        surface.setStroke(dp(focused?2:1),focused?BRAND_GOLD:0x1adfe5ee);
-        button.setBackground(surface);
-        button.setElevation(focused?dp(3):0);
-        button.setOutlineAmbientShadowColor(BRAND_GOLD);
-        button.setOutlineSpotShadowColor(BRAND_GOLD);
-        button.setTextColor(focused?INK:0xffc7cdd5);
+        button.setBackground(new OpticalSurface(getResources().getDisplayMetrics().density,false,focused,true));
+        button.setElevation(0);
+        button.setTextColor(focused?INK:0xffcbd1d9);
         button.animate().cancel();
-        button.animate().scaleX(focused?1.045f:1f).scaleY(focused?1.045f:1f)
-            .translationZ(focused?dp(3):0).setDuration(focused?170:130).start();
+        button.animate().scaleX(focused?1.06f:1f).scaleY(focused?1.06f:1f)
+            .translationY(focused?-dp(2):0).setInterpolator(new DecelerateInterpolator(1.7f))
+            .setDuration(focused?180:140).start();
     }
     private void guideOptions() {
         new AlertDialog.Builder(this).setTitle("Guide TV · XMLTV")
@@ -522,7 +506,7 @@ public final class MainActivity extends Activity {
         if(bitmap!=null)entering.setImageBitmap(bitmap);else entering.setImageResource(resource);
         entering.setScaleX(1f);entering.setScaleY(1f);entering.setAlpha(0f);entering.bringToFront();
         artworkImage=entering;artworkBack=leaving;
-        entering.animate().alpha(1f).setDuration(320).withEndAction(()->{
+        entering.animate().alpha(1f).setDuration(360).withEndAction(()->{
             if(artworkImage!=entering)return;
             leaving.setImageDrawable(null);
             if(foreground&&player==null)entering.animate().scaleX(1.035f).scaleY(1.035f).setDuration(10000).start();
@@ -542,9 +526,9 @@ public final class MainActivity extends Activity {
     }
     private void updateAmbience(int tint,float brightness){
         int left=brightness>.55f?0xf0090c11:0xe6090c11;
-        horizontalScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{left,0x50090c11,0x08090c11}));
+        horizontalScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{left,0x3e090c11,0x03090c11}));
         verticalScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xb8090c11,0x08090c11,brightness>.55f?0xe4090c11:0xd8090c11,0xff090c11}));
+            new int[]{0x9c090c11,0x04090c11,brightness>.55f?0xd8090c11:0xb9090c11,0xff090c11}));
         ambientGlow.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
             new int[]{0x14000000|(tint&0x00ffffff),0x00000000,0x16000000|(tint&0x00ffffff)}));
     }
@@ -620,7 +604,7 @@ public final class MainActivity extends Activity {
     private void displayLogo(Button tile,Bitmap bitmap){
         LogoPlate logo=new LogoPlate(bitmap,dp(110),dp(45));
         tile.setGravity(Gravity.CENTER);
-        tile.setTextSize(13);
+        tile.setTextSize(12);
         tile.setTypeface(uiRegular);
         tile.setCompoundDrawables(null,logo,null,null);
         tile.setCompoundDrawablePadding(dp(5));
@@ -680,32 +664,179 @@ public final class MainActivity extends Activity {
         for(Button tile:channelButtons)tile.setNextFocusUpId(target);
         if(playback){fullscreen.setNextFocusUpId(directTab.getId());fullscreen.setNextFocusDownId(channelButtons.get(focusedIndex).getId());}
     }
+    private LinearLayout newSheet(android.app.Dialog dialog,boolean compact) {
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        FrameLayout host=new FrameLayout(this);
+        host.setBackgroundColor(0x9a080a0e);
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(30),dp(18),dp(30),dp(16));
+        GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xf01a202a,0xf0090d13});
+        surface.setCornerRadius(dp(16));surface.setStroke(dp(1),0x38d6dbe4);
+        panel.setBackground(surface);
+        int width=compact?Math.min(dp(680),getResources().getDisplayMetrics().widthPixels-dp(64)):-1;
+        FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(width,-1,Gravity.CENTER);
+        params.setMargins(dp(22),dp(20),dp(22),dp(20));
+        host.addView(panel,params);dialog.setContentView(host);
+        return panel;
+    }
+    private void showSheet(android.app.Dialog dialog,LinearLayout content,View initial){
+        dialog.show();
+        android.view.Window window=dialog.getWindow();
+        if(window!=null){
+            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            window.setLayout(-1,-1);
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
+        content.setAlpha(0f);content.setTranslationY(dp(8));
+        content.animate().alpha(1f).translationY(0).setDuration(210).start();
+        if(initial!=null)initial.requestFocus();
+    }
+    private LinearLayout sheetHeader(LinearLayout panel,String heading,String subtitle){
+        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout name=new LinearLayout(this);name.setOrientation(LinearLayout.VERTICAL);
+        TextView title=text(heading,30,INK);title.setTypeface(editorialBold);
+        name.addView(title);
+        if(subtitle!=null&&!subtitle.isEmpty())name.addView(text(subtitle,12,0xffbbc3ce));
+        bar.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        panel.addView(bar,new LinearLayout.LayoutParams(-1,-2));
+        return bar;
+    }
+    private LinearLayout sheetList(LinearLayout panel){
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(0,dp(8),0,dp(4));scroll.addView(list,new android.widget.ScrollView.LayoutParams(-1,-2));
+        panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));return list;
+    }
+    private void rowFocus(LinearLayout row,boolean focused){
+        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            focused?new int[]{0x593b3d42,0x2421252c}:new int[]{0x0d525967,0x010b0d13});
+        d.setCornerRadius(dp(7));
+        if(focused)d.setStroke(dp(1),BRAND_GOLD);
+        row.setBackground(d);
+    }
+    private void connectRows(java.util.ArrayList<View> rows,View up){
+        for(int i=0;i<rows.size();i++){
+            View row=rows.get(i);
+            row.setNextFocusUpId(i==0?up.getId():rows.get(i-1).getId());
+            row.setNextFocusDownId(i+1<rows.size()?rows.get(i+1).getId():row.getId());
+        }
+        if(!rows.isEmpty())up.setNextFocusDownId(rows.get(0).getId());
+    }
     private void settingsMenu() {
-        new AlertDialog.Builder(this).setTitle("Réglages")
-            .setItems(new String[]{"Sources de "+catalog.get(focusedIndex).name(),"Configurer le guide TV",
-                    labOpen?"Masquer le laboratoire":"Laboratoire de lecture","Crédits des logos",previewEnabled?"Désactiver les aperçus vidéo":"Activer les aperçus vidéo (sources autorisées)"},(d,w)->{
-                if(w==0)showProviderOptions(focusedIndex);
-                else if(w==1)guideOptions();
-                else if(w==2)toggleLab();
-                else if(w==3)logoCredits();
-                else {previewEnabled=!previewEnabled;getPreferences(MODE_PRIVATE).edit().putBoolean("videoPreview",previewEnabled).apply();if(!previewEnabled)stopPreview();}
-            }).setNegativeButton("Retour",null).show();
+        stopPreview();
+        android.app.Dialog dialog=new android.app.Dialog(this);
+        LinearLayout panel=newSheet(dialog,true);
+        LinearLayout bar=sheetHeader(panel,"Réglages","");
+        Button back=navButton("Retour",false,dialog::dismiss);bar.addView(back,new LinearLayout.LayoutParams(dp(100),dp(42)));
+        LinearLayout list=sheetList(panel);
+        String[] names={"Sources","Guide TV","Aperçus vidéo","Laboratoire","Crédits des logos"};
+        String[] info={catalog.get(focusedIndex).name()+" · Service officiel ou flux autorisé",
+            guide==null?"Importer une grille XMLTV autorisée":"Grille XMLTV chargée",
+            "Aperçu muet des sources natives autorisées",
+            "Tests de lecture et mesures techniques",
+            "Attributions Wikimedia Commons"};
+        String[] values={"","",previewEnabled?"Activés":"Désactivés",labOpen?"Ouvert":"Fermé",""};
+        String[] icons={"Sources","Guide TV","Regarder","Laboratoire","Info"};
+        java.util.ArrayList<View> rows=new java.util.ArrayList<>();
+        for(int i=0;i<names.length;i++){
+            int action=i;
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(16),dp(6),dp(16),dp(6));
+            row.setId(View.generateViewId());row.setFocusable(true);row.setClickable(true);
+            row.setContentDescription(names[i]+" · "+info[i]+" "+values[i]);
+            rowFocus(row,false);row.setOnFocusChangeListener((v,f)->rowFocus(row,f));
+            ImageView icon=new ImageView(this);icon.setImageDrawable(new UiIcon(icons[i],BRAND_GOLD,dp(20)));icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            row.addView(icon,new LinearLayout.LayoutParams(dp(32),dp(32)));
+            LinearLayout label=new LinearLayout(this);label.setOrientation(LinearLayout.VERTICAL);
+            TextView name=text(names[i],17,INK);name.setTypeface(uiBold);
+            label.addView(name);label.addView(text(info[i],12,0xffb5beca));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=dp(12);row.addView(label,lp);
+            TextView value=text(values[i].isEmpty()?"›":values[i],13,BRAND_GOLD);row.addView(value);
+            row.setOnClickListener(v->{
+                dialog.dismiss();
+                if(action==0)showProviderOptions(focusedIndex);
+                else if(action==1)guideOptions();
+                else if(action==2){previewEnabled=!previewEnabled;getPreferences(MODE_PRIVATE).edit().putBoolean("videoPreview",previewEnabled).apply();if(!previewEnabled)stopPreview();settingsMenu();}
+                else if(action==3)toggleLab();
+                else logoCredits();
+            });
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(61));params.topMargin=dp(3);list.addView(row,params);rows.add(row);
+        }
+        connectRows(rows,back);showSheet(dialog,panel,rows.get(0));
     }
     private void showGuideOverview() {
-        java.util.ArrayList<String> entries=new java.util.ArrayList<>();
-        long now=System.currentTimeMillis();
-        for(ChannelCatalog.Channel c:catalog){
-            ProgrammeGuide.Programme p=guide==null?null:guide.current(c.name(),now);
-            String line=c.name()+" — ";
-            if(p!=null){line+=clock(p.start)+"–"+clock(p.end)+" · "+p.title;
-                ProgrammeGuide.Programme next=guide.next(c.name(),now);
-                if(next!=null)line+="\nEnsuite "+clock(next.start)+" · "+next.title;}
-            else line+="Programme non renseigné";
-            entries.add(line);
+        stopPreview();
+        android.app.Dialog dialog=new android.app.Dialog(this);
+        LinearLayout panel=newSheet(dialog,false);
+        String subtitle=guide!=null?"Horaires en France · "+clock(System.currentTimeMillis()):demoGuide?"Démonstration · Programmes fictifs":"Aucune grille importée";
+        LinearLayout bar=sheetHeader(panel,"Guide TV",subtitle);
+        Button configure=navButton("Configurer",false,()->{dialog.dismiss();guideOptions();});
+        Button back=navButton("Retour",false,dialog::dismiss);
+        bar.addView(configure,new LinearLayout.LayoutParams(dp(126),dp(42)));
+        bar.addView(back,new LinearLayout.LayoutParams(dp(100),dp(42)));
+        configure.setNextFocusRightId(back.getId());back.setNextFocusLeftId(configure.getId());
+        LinearLayout columns=new LinearLayout(this);columns.setPadding(dp(16),dp(12),dp(16),0);
+        for(String label:new String[]{"Chaîne","En cours","Ensuite"}){
+            TextView heading=text(label,12,BRAND_GOLD);heading.setTypeface(uiBold);
+            columns.addView(heading,new LinearLayout.LayoutParams(0,-2,label.equals("Chaîne")?1.05f:1.7f));
         }
-        new AlertDialog.Builder(this).setTitle("Guide TV · En cours")
-            .setItems(entries.toArray(new String[0]),(d,w)->{if(favoritesOnly)setFavoritesOnly(false);channelButtons.get(w).requestFocus();})
-            .setNeutralButton("Configurer",(d,w)->guideOptions()).setNegativeButton("Retour",null).show();
+        panel.addView(columns);
+        LinearLayout list=sheetList(panel);
+        java.util.ArrayList<View> rows=new java.util.ArrayList<>();
+        final long now=System.currentTimeMillis();
+        for(int i=0;i<catalog.size();i++){
+            final int index=i;
+            ChannelCatalog.Channel channel=catalog.get(i);
+            ProgrammeGuide.Programme p=guide==null?null:guide.current(channel.name(),now);
+            ProgrammeGuide.Programme next=guide==null?null:guide.next(channel.name(),now);
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(16),dp(4),dp(16),dp(4));
+            row.setId(View.generateViewId());row.setClickable(true);row.setFocusable(true);
+            rowFocus(row,false);row.setOnFocusChangeListener((v,f)->rowFocus(row,f));
+            LinearLayout station=new LinearLayout(this);station.setGravity(Gravity.CENTER_VERTICAL);
+            Bitmap logo=offlineLogos.get(i);
+            Object logoUrl=channelButtons.get(i).getTag();
+            if(logoUrl instanceof String){Bitmap remote=images.get((String)logoUrl);if(remote!=null)logo=remote;}
+            if(logo!=null){
+                ImageView view=new ImageView(this);view.setImageDrawable(new LogoPlate(logo,dp(46),dp(27)));view.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                station.addView(view,new LinearLayout.LayoutParams(dp(50),dp(32)));
+            }
+            TextView channelName=text(channel.name(),14,INK);channelName.setTypeface(uiBold);channelName.setMaxLines(2);
+            station.addView(channelName,new LinearLayout.LayoutParams(0,-2,1));
+            row.addView(station,new LinearLayout.LayoutParams(0,-2,1.05f));
+            LinearLayout current=new LinearLayout(this);current.setOrientation(LinearLayout.VERTICAL);current.setPadding(dp(10),0,dp(8),0);
+            String currentTitle=p!=null?p.title:demoGuide?demoTitle(channel):"Programme non renseigné";
+            TextView programme=text(currentTitle,14,INK);programme.setSingleLine(true);programme.setEllipsize(android.text.TextUtils.TruncateAt.END);current.addView(programme);
+            TextView time=text(p!=null?clock(p.start)+" – "+clock(p.end):demoGuide?"Fictif · 42 %":"",11,0xffaeb7c3);current.addView(time);
+            if(p!=null||demoGuide){
+                ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgress(p!=null?p.progress(now):42);
+                progress.setProgressTintList(ColorStateList.valueOf(accent(i)));progress.setProgressBackgroundTintList(ColorStateList.valueOf(0x336d7989));
+                current.addView(progress,new LinearLayout.LayoutParams(-1,dp(3)));
+            }
+            row.addView(current,new LinearLayout.LayoutParams(0,-2,1.7f));
+            LinearLayout upcoming=new LinearLayout(this);upcoming.setOrientation(LinearLayout.VERTICAL);upcoming.setPadding(dp(12),0,0,0);
+            TextView future=text(next!=null?next.title:demoGuide?"Programme fictif":"—",14,0xffc7ced8);future.setMaxLines(1);future.setEllipsize(android.text.TextUtils.TruncateAt.END);upcoming.addView(future);
+            if(next!=null)upcoming.addView(text(clock(next.start),11,0xffaeb7c3));
+            row.addView(upcoming,new LinearLayout.LayoutParams(0,-2,1.7f));
+            row.setContentDescription(channel.name()+". "+currentTitle+". "+(next!=null?"Ensuite "+next.title:""));
+            row.setOnClickListener(v->{dialog.dismiss();if(favoritesOnly)setFavoritesOnly(false);channelButtons.get(index).requestFocus();});
+            LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(-1,dp(65));size.topMargin=dp(3);list.addView(row,size);rows.add(row);
+        }
+        connectRows(rows,configure);back.setNextFocusDownId(rows.get(0).getId());
+        showSheet(dialog,panel,rows.get(focusedIndex));
+    }
+    private Ambience.Category demoCategory(ChannelCatalog.Channel channel){
+        return channel.name().equals("M6")?Ambience.Category.ENTERTAINMENT:Ambience.classify(null,channel.name());
+    }
+    private String demoTitle(ChannelCatalog.Channel channel){
+        switch(demoCategory(channel)){
+            case CINEMA:return "Les lumières de la ville";
+            case SPORT:return "Au cœur du stade";
+            case NEWS:return "Le monde en images";
+            case ENTERTAINMENT:return "Scène ouverte";
+            default:return "Horizons alpins";
+        }
     }
     private Button navButton(String label, boolean active, Runnable action) {
         Button b=new Button(this);
@@ -718,23 +849,22 @@ public final class MainActivity extends Activity {
         return b;
     }
     private void styleNav(Button b,String label,boolean active,boolean focused) {
+        boolean topNav=label.equals("Direct")||label.equals("Favoris")||label.equals("Guide TV");
         if(label.equals("Direct"))active=!favoritesOnly;
         else if(label.equals("Favoris"))active=favoritesOnly;
-        GradientDrawable g=new GradientDrawable();
-        g.setCornerRadius(dp(20));
-        g.setColor(focused?0xffe6ebf4:active?0xff303a4b:Color.TRANSPARENT);
-        if(focused)g.setStroke(dp(2),accent(focusedIndex));
-        int ink=focused?0xff10151e:active?INK:MUTED;
-        b.setBackground(g);b.setTextColor(ink);
-        b.setCompoundDrawables(new UiIcon(label,ink,dp(15)),null,null,null);
+        b.setBackground(new OpticalSurface(getResources().getDisplayMetrics().density,active,focused,false));
+        int ink=focused||active?INK:0xffc1c7d0;
+        b.setTextColor(ink);
+        b.setTypeface(focused||active?uiBold:uiRegular);
+        b.setCompoundDrawables(topNav?null:new UiIcon(label,ink,dp(15)),null,null,null);
         b.setCompoundDrawablePadding(dp(6));
-        b.animate().scaleX(focused?1.025f:1f).scaleY(focused?1.025f:1f).setDuration(150).start();
+        b.animate().scaleX(focused?1.035f:1f).scaleY(focused?1.035f:1f).setDuration(150).start();
     }
     private void styleWatch(boolean focused) {
         if(watchButton==null)return;
         GradientDrawable g=new GradientDrawable();
-        g.setColor(focused?accent(focusedIndex):0xffedf1f8);
-        g.setCornerRadius(dp(19));
+        g.setColor(focused?BRAND_GOLD:0xffeef0f3);
+        g.setCornerRadius(dp(9));
         if(focused)g.setStroke(dp(2),0xfff9fbff);
         watchButton.setBackground(g);
         watchButton.setTextColor(0xff101722);
@@ -805,8 +935,8 @@ public final class MainActivity extends Activity {
         if(favorite==null)return;
         boolean marked=favorites.contains(catalog.get(focusedIndex).name());
         boolean focused=favorite.hasFocus();
-        GradientDrawable d=new GradientDrawable();d.setCornerRadius(dp(20));d.setColor(focused?BRAND_GOLD:0x552d333d);
-        d.setStroke(dp(1),marked||focused?BRAND_GOLD:0x66dfe5ee);
+        GradientDrawable d=new GradientDrawable();d.setCornerRadius(dp(9));d.setColor(focused?BRAND_GOLD:0x282f3741);
+        d.setStroke(dp(1),marked||focused?BRAND_GOLD:0x33dfe5ee);
         favorite.setBackground(d);
         favorite.setCompoundDrawables(null,null,null,null);
         favorite.setText(marked?"★":"☆");favorite.setTextColor(focused?0xff111722:marked?BRAND_GOLD:INK);
@@ -896,8 +1026,10 @@ public final class MainActivity extends Activity {
         if(previewLabel!=null)previewLabel.setVisibility(View.GONE);
     }
     private void buildPlaybackControls(){
-        playerControls=new LinearLayout(this);playerControls.setGravity(Gravity.CENTER_VERTICAL);playerControls.setPadding(dp(16),dp(8),dp(16),dp(8));
-        playerControls.setBackground(glass(false,18));
+        playerControls=new LinearLayout(this);playerControls.setGravity(Gravity.CENTER_VERTICAL);playerControls.setPadding(dp(38),dp(20),dp(38),dp(22));
+        playerControls.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00090c11,0xd8090c11,0xf0090c11}));
+        playbackLabel=text("",22,INK);playbackLabel.setTypeface(editorialBold);playbackLabel.setMaxLines(1);playbackLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        playerControls.addView(playbackLabel,new LinearLayout.LayoutParams(0,-2,1));
         pauseControl=navButton("Pause",false,()->{
             if(player!=null){if(player.getPlayWhenReady())player.pause();else player.play();refreshPlaybackControls();resetControlTimeout();}
         });
@@ -906,7 +1038,7 @@ public final class MainActivity extends Activity {
         playerControls.addView(exitControl,new LinearLayout.LayoutParams(dp(112),dp(42)));
         pauseControl.setOnFocusChangeListener((v,f)->refreshPlaybackControls());
         pauseControl.setNextFocusRightId(exitControl.getId());exitControl.setNextFocusLeftId(pauseControl.getId());
-        FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);params.bottomMargin=dp(24);
+        FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
         stage.addView(playerControls,params);playerControls.setVisibility(View.GONE);
     }
     private void refreshPlaybackControls(){
@@ -917,6 +1049,7 @@ public final class MainActivity extends Activity {
     }
     private void showPlaybackControls(){
         if(!full||player==null)return;
+        playbackLabel.setText(title.getText());
         refreshPlaybackControls();playerControls.setVisibility(View.VISIBLE);playerControls.setAlpha(0f);
         playerControls.animate().alpha(1f).setDuration(150).start();pauseControl.requestFocus();resetControlTimeout();
     }

@@ -134,3 +134,11 @@ Autres options : `--run ID` pour un build précis ; `--apk CHEMIN` pour un APK l
 
 Tests simulés : `bash tests/deploy-mac-test.sh` (aucun appareil, aucune requête réseau). La signature réelle et l'installation sur Mac/Xiaomi restent à vérifier.
 Documentation : [ADB](https://developer.android.com/tools/adb), [Device Manager](https://developer.android.com/studio/run/managing-avds), [GitHub CLI](https://cli.github.com/manual/gh_run_download), [apksigner](https://developer.android.com/tools/apksigner).
+
+## V1.0 — Direction cinéma
+
+Accueil : navigation textuelle sans barrette opaque, repère actif champagne, logos flottants sur le paysage et surface optique uniquement au focus. Le titre du programme prend plus de place ; la progression est affinée, les actions principales deviennent plus sobres et les couleurs de chaîne sont utilisées pour la progression. Le fond divertissement est remplacé par une photographie d'ambiance originale générée de définition 1672×941 ; les autres restent des illustrations d'ambiance existantes. Les images du guide restent prioritaires.
+
+Guide TV : écran sombre dédié avec colonnes chaîne, programme courant (horaire et progression) et programme suivant. Le mode démonstration est explicitement fictif ; aucun horaire réel n'est simulé. Réglages : écran harmonisé avec descriptions et état des options. Les formulaires d'import et de source restent des dialogues natifs, avec la police Manrope du thème. Lecteur : commandes et titre sur dégradé inférieur, disparition automatique conservée. Navigation directionnelle et redirections officielles inchangées en principe, à valider sur matériel.
+
+Aucune modification de la politique des flux autorisés, aucune chaîne native supplémentaire.
