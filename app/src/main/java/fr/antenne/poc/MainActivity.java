@@ -56,6 +56,8 @@ public final class MainActivity extends Activity {
     private TextView guideDetails;
     private ProgressBar guideProgress;
     private ProgrammeGuide guide;
+    private final java.util.Map<Integer,String[]> logoCatalog = new java.util.HashMap<>();
+    private final java.util.Map<Integer,Bitmap> offlineLogos = new java.util.HashMap<>();
     private boolean demoGuide = true;
     private String currentArtwork;
     private final java.util.concurrent.ExecutorService network = java.util.concurrent.Executors.newFixedThreadPool(3);
@@ -189,7 +191,7 @@ public final class MainActivity extends Activity {
         status.setMaxWidth(dp(230));
         metadata.addView(status);
         fullscreen = actionButton("Plein écran", this::toggleFullscreen);
-        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(dp(132), dp(42));
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(dp(148), dp(42));
         fp.leftMargin = dp(14);
         metadata.addView(fullscreen, fp);
         fullscreen.setEnabled(false);
@@ -221,14 +223,14 @@ public final class MainActivity extends Activity {
                     if (player == null) preview(index);
                 }
             });
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(158), dp(82));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(158), dp(90));
             cp.rightMargin = dp(12);
             rail.addView(tile, cp);
             channelButtons.add(tile);
             updateChannelFocus(tile, i, false);
         }
         channelScroll.addView(rail);
-        bottom.addView(channelScroll, new LinearLayout.LayoutParams(-1, dp(106)));
+        bottom.addView(channelScroll, new LinearLayout.LayoutParams(-1, dp(114)));
 
         LinearLayout lab = new LinearLayout(this);
         labPanel = lab;
@@ -257,6 +259,8 @@ public final class MainActivity extends Activity {
         sourceSettings.setNextFocusDownId(channelButtons.get(0).getId());
         labToggle.setNextFocusDownId(channelButtons.get(0).getId());
         guideButton.setNextFocusDownId(channelButtons.get(0).getId());
+        loadLogoCatalog();
+        refreshLogos();
         preview(0);
         channelButtons.get(0).requestFocus();
     }
@@ -312,15 +316,16 @@ public final class MainActivity extends Activity {
                 (int)(Color.blue(base)*(1-f)+Color.blue(color)*f));
     }
     private void updateChannelFocus(Button button,int index,boolean focused) {
-        button.setBackground(tintedGlass(accent(index),focused,10));
+        button.setBackground(new SoftSurface(blend(0xff171c24,accent(index),.20f),accent(index),focused,getResources().getDisplayMetrics().density,14));
         button.animate().cancel();
         button.animate().scaleX(focused?1.045f:1f).scaleY(focused?1.045f:1f)
             .translationZ(focused?dp(8):0).setDuration(focused?170:130).start();
     }
     private void guideOptions() {
         new AlertDialog.Builder(this).setTitle("Guide TV · XMLTV")
-            .setItems(new String[]{"XML TV Fr · source externe à confirmer", "Importer un autre guide autorisé (HTTPS)", "Aperçu de démonstration", "Masquer la démonstration"},(d,w)->{
+            .setItems(new String[]{"XML TV Fr · source externe à confirmer", "Importer un autre guide autorisé (HTTPS)", "Aperçu de démonstration", "Masquer la démonstration", "Crédits des logos"},(d,w)->{
                 if(w==0||w==1)configureGuide(w==0);
+                else if(w==4)logoCredits();
                 else {demoGuide=w==2; guide=null; refreshLogos();if(player==null)preview(focusedIndex);}
             }).setNegativeButton("Retour",null).show();
     }
@@ -360,23 +365,70 @@ public final class MainActivity extends Activity {
             }
         });
     }
+    private void loadLogoCatalog() {
+        try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(
+                    getAssets().open("logo_catalog.tsv"),java.nio.charset.StandardCharsets.UTF_8))){
+            String line;while((line=reader.readLine())!=null){
+                String[] parts=line.split("\t",-1);
+                if(parts.length==6&&Source.https(parts[2]))logoCatalog.put(Integer.parseInt(parts[0]),parts);
+            }
+        }catch(Exception ignored){}
+    }
+    private void logoCredits() {
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        java.util.ArrayList<String> links=new java.util.ArrayList<>();
+        for(int i=0;i<catalog.size();i++){
+            String[] entry=logoCatalog.get(i);
+            if(entry==null)continue;
+            labels.add(entry[1]+" — "+entry[4]+" · "+entry[3]);
+            links.add(entry[5]);
+        }
+        new AlertDialog.Builder(this).setTitle("Logos · Wikimedia Commons")
+            .setItems(labels.toArray(new String[0]),(d,w)->openUri(links.get(w)))
+            .setNegativeButton("Retour",null).show();
+    }
     private void refreshLogos() {
         for(int i=0;i<channelButtons.size();i++){
+            final int index=i;
             Button tile=channelButtons.get(i);
+            String[] source=logoCatalog.get(i);
             String url=guide==null?null:guide.logo(catalog.get(i).name());
+            if(url==null&&source!=null)url=source[2];
             tile.setCompoundDrawables(null,null,null,null);
+            tile.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+            tile.setTextSize(17);
             tile.setTag(url);
-            if(url!=null)fetchImage(url,b->{
-                if(!java.util.Objects.equals(tile.getTag(),url))return;
-                BitmapDrawable logo=new BitmapDrawable(getResources(),b);
-                float factor=Math.min(dp(78)/(float)b.getWidth(),dp(26)/(float)b.getHeight());
-                logo.setBounds(0,0,Math.max(1,(int)(b.getWidth()*factor)),Math.max(1,(int)(b.getHeight()*factor)));
-                tile.setGravity(Gravity.CENTER);
-                tile.setCompoundDrawables(null,logo,null,null);
-                tile.setCompoundDrawablePadding(dp(3));
+            if(url==null)continue;
+            final String selected=url;
+            final boolean bundled=source!=null&&source[2].equals(selected);
+            if(bundled&&offlineLogos.containsKey(index)){
+                displayLogo(tile,offlineLogos.get(index));
+                continue;
+            }
+            if(bundled){
+                network.execute(()->{
+                    Bitmap bitmap=null;
+                    try(java.io.InputStream in=getAssets().open("logos/"+index+".img")){
+                        bitmap=BitmapFactory.decodeStream(in);
+                    }catch(Exception ignored){}
+                    final Bitmap local=bitmap;
+                    runOnUiThread(()->{
+                        if(isDestroyed()||!java.util.Objects.equals(tile.getTag(),selected))return;
+                        if(local!=null){offlineLogos.put(index,local);displayLogo(tile,local);}
+                        else fetchImage(selected,loaded->{if(java.util.Objects.equals(tile.getTag(),selected))displayLogo(tile,loaded);});
+                    });
+                });
+            } else fetchImage(selected,loaded->{
+                if(java.util.Objects.equals(tile.getTag(),selected))displayLogo(tile,loaded);
             });
-            else tile.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
         }
+    }
+    private void displayLogo(Button tile,Bitmap bitmap){
+        LogoPlate logo=new LogoPlate(bitmap,dp(100),dp(40));
+        tile.setGravity(Gravity.CENTER);
+        tile.setTextSize(12);
+        tile.setCompoundDrawables(null,logo,null,null);
+        tile.setCompoundDrawablePadding(dp(2));
     }
     private void fetchImage(String url,java.util.function.Consumer<Bitmap> display) {
         Bitmap cached=images.get(url);if(cached!=null){display.accept(cached);return;}
@@ -387,6 +439,7 @@ public final class MainActivity extends Activity {
                 conn=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();
                 conn.setConnectTimeout(5000);conn.setReadTimeout(7000);
                 conn.setInstanceFollowRedirects(false);
+                conn.setRequestProperty("User-Agent","AntenneTV-POC/0.5 (https://github.com/formationrossignol/smarttv)");
                 if(conn.getResponseCode()!=200)return;
                 byte[] bytes;
                 try(java.io.InputStream in=conn.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
@@ -428,6 +481,8 @@ public final class MainActivity extends Activity {
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(8), 0, dp(8), 0);
         applyFocus(b, RAIL, action);
+        b.setCompoundDrawables(new UiIcon(label,INK,dp(17)),null,null,null);
+        b.setCompoundDrawablePadding(dp(6));
         return b;
     }
     private Button channelButton(String number, String name, int color, Runnable action) {
@@ -450,7 +505,8 @@ public final class MainActivity extends Activity {
         return b;
     }
     private void applyFocus(Button b, int base, Runnable action) {
-        b.setBackground(glass(false, 10));
+        b.setBackground(new SoftSurface(base,0xff5d92ff,false,getResources().getDisplayMetrics().density,11));
+        b.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
         b.setElevation(dp(3));
         b.setStateListAnimator(null);
         b.setOnClickListener(v -> action.run());
@@ -465,7 +521,7 @@ public final class MainActivity extends Activity {
         return d;
     }
     private void updateFocus(Button b, int base, boolean focused) {
-        b.setBackground(glass(focused, 10));
+        b.setBackground(new SoftSurface(base,0xff5d92ff,focused,getResources().getDisplayMetrics().density,11));
         b.animate().cancel();
         b.animate().scaleX(focused ? 1.045f : 1f).scaleY(focused ? 1.045f : 1f)
                 .translationZ(focused ? dp(8) : 0)

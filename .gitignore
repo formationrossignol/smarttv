@@ -7,3 +7,5 @@ local.properties
 *.keystore
 *.jks
 .env
+# Downloaded channel trademarks (see assets/logo_catalog.tsv)
+app/src/main/assets/logos/

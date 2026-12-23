@@ -49,3 +49,12 @@ Aucun manifeste natif de ces chaînes n'a été validé. Les échantillons de d�
 - Le titre, les horaires en Europe/Paris, la progression relative et le programme suivant sont calculés à partir des horaires XMLTV. Le guide est conservé en mémoire pendant la session et la progression est actualisée toutes les 30 secondes ; réimporter pour actualiser les données de grille. Le guide peut être incomplet et aucune lecture vidéo n’est impliquée.
 - En l’absence de programme courant, l'interface indique son indisponibilité, sans inventer d'horaire.
 - Le pipeline installe explicitement les outils Android avant la compilation.
+
+## V0.5 — Logos et relief
+
+Les logos de 26 entrées sont référencés dans [logo_catalog.tsv](app/src/main/assets/logo_catalog.tsv), avec la source Wikimedia Commons, l'auteur et le statut ou la licence indiqués sur chaque page. Ils servent uniquement à identifier les chaînes ; antenne. est indépendant des diffuseurs et ne revendique aucun droit de marque. LCI reste identifiée par son nom en l'absence d'une source fiable pour son logo actuel (un guide autorisé peut le fournir). La carte partagée utilise le logo LCP.
+
+Le pipeline essaye de télécharger les miniatures raster dans les assets de l'APK ; le script est également utilisable localement (`python3 scripts/fetch_logos.py`). Les fichiers téléchargés ne sont pas ajoutés au dépôt. Le menu Guide TV > Crédits des logos renvoie aux sources et licences. Pour un logo absent de l'APK, le lecteur peut contacter l'hôte Wikimedia au démarrage ; si ce téléchargement échoue, le nom de la chaîne reste lisible. Les logos fournis par un guide autorisé ont priorité. Les images ne sont pas recolorées ni altérées (redimensionnement d'affichage uniquement).
+Licences : [CC0](https://creativecommons.org/publicdomain/zero/1.0/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+Les commandes utilisent des icônes vectorielles dessinées nativement et des ombres directionnelles douces. Le focus reste contrasté pour une navigation à la télécommande. Le relief est un rendu statique local, sans flou temps réel du fond.
