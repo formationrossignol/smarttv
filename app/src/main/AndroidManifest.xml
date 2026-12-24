@@ -10,6 +10,7 @@
         <package android:name="com.nextinteractive.rmcbfmplay.tv"/>
         <package android:name="com.canal.android.canal"/>
         <package android:name="tv.molotov.app"/>
+        <package android:name="fr.bouyguestelecom.tv.bbui"/>
     </queries>
     <application android:label="Antenne.tv" android:theme="@style/AppTheme"
         android:banner="@mipmap/tv_banner" android:icon="@mipmap/tv_icon"

@@ -64,7 +64,7 @@ public final class ChannelCatalog {
             rmc(24, "RMC Découverte"),
             rmc(25, "RMC Life"),
             france(0, "France 24", true),
-            france(0, "TV5 Monde", false)
+            new Channel(0, "TV5 Monde", "TV5MONDE", "", "https://europe.tv5monde.com/fr/direct", false)
     ));
     private ChannelCatalog() {}
 }

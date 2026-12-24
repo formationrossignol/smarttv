@@ -154,3 +154,13 @@ Les mêmes règles d'autorisation des flux s'appliquent ; aucune nouvelle URL de
 ## V1.1.1 — Identité Android TV
 
 Icône carrée « A. » ivoire et or champagne, avec couches adaptatives pour Android 8+ ; bannière 16:9 portant le nom complet Antenne.tv. Les variantes raster xhdpi et xxxhdpi sont incluses. Le manifeste désigne les nouvelles ressources mipmap. Aucun changement de fonctionnalité ou de source de diffusion.
+
+## V1.2 — Sources, accès et zapping
+
+- Le bouton « Regarder » est réservé aux flux natifs configurés. Si le service officiel n'est pas installé sur Android TV, « Voir les sources » affiche les options d'accès et d'installation au lieu de tenter de lancer une application absente.
+- B.tv pour Android TV est une redirection optionnelle pour les chaînes TNT. Les droits dépendent de l'abonnement Bouygues ; le compte et la sélection de la chaîne restent dans le service officiel. [Application Android TV](https://play.google.com/store/apps/details?id=fr.bouyguestelecom.tv.bbui) / [assistance](https://www.assistance.bouyguestelecom.fr/s/article/installer-application-btv-plus).
+- Configuration d'une source HTTPS persistante et modifiable dans le stockage privé de l'application ; aucun compte de diffuseur collecté. La présence d'un manifeste n'est pas une garantie de lecture.
+- Import local M3U (fichier ou texte) après confirmation de l'autorisation et prévisualisation des chaînes reconnues. Correspondance exacte normalisée du nom de chaîne, doublons ambigus écartés ; manifestes HTTPS HLS/DASH uniquement ; les listes contenant des directives DRM, de lecteur ou HLS sont rejetées. Ne pas importer de playlists dont les droits ne sont pas établis. La configuration Widevine autorisée reste individuelle.
+- Zapping natif en plein écran via touche chaîne +/− ou haut/bas lorsque les commandes sont masquées. Ne parcourt que les sources configurées, non marquées en échec durant la session. Si un flux natif échoue, affiche le code d'erreur et revient aux options de source.
+- Aucune nouvelle URL de flux TNT préconfigurée : les CGU [France Télévisions](https://www.francetelevisions.fr/cgu), [M6+](https://www.m6.fr/conditions-generales-d-utilisation) / [TF1+](https://www.tf1.fr/conditions-generales) et [ARTE](https://corporate.arte.tv/fr/conditions-generales-dutilisation-cgu/) ne documentent pas ici d'accès natif tiers exploitable sans accord. B.tv n'est pas une API de flux publics ; ne pas réutiliser ses identifiants, cookies, DRM ou jetons. [Le Multiposte Free](https://assistance.free.fr/articles/99) est documenté pour ses abonnés et son réseau local, non pour Bouygues.
+- Les tests Java utilisent uniquement des URL fictives ; compilation et essais physiques restent distincts des vérifications de parsing.

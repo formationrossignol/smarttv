@@ -49,6 +49,11 @@ public final class MainActivity extends Activity {
     private static final String LICENSE = "https://proxy.uat.widevine.com/proxy?video_id=2015_tears&provider=widevine_test";
     private final java.util.List<ChannelCatalog.Channel> catalog = ChannelCatalog.ALL;
     private final Source[] channels = new Source[catalog.size()];
+    private final boolean[] failedNative=new boolean[catalog.size()];
+    private final boolean[] installedProvider=new boolean[catalog.size()];
+    private static final String BTV_PACKAGE="fr.bouyguestelecom.tv.bbui";
+    private static final int IMPORT_PLAYLIST=410;
+    private int playingIndex=-1;
     private ExoPlayer player;
     private PlayerView playerView;
     private TextView title, status, metrics, placeholder, caption, mode, heroChannel;
@@ -142,7 +147,12 @@ public final class MainActivity extends Activity {
         root.setPadding(dp(36), dp(12), dp(36), dp(14));
         screen.addView(root,new FrameLayout.LayoutParams(-1,-1));
         setContentView(screen);
-        for (int i=0; i<catalog.size(); i++) channels[i] = new Source(catalog.get(i).name(), null, null, false);
+        for(int i=0;i<catalog.size();i++){
+            String key="source."+catalog.get(i).name();
+            android.content.SharedPreferences prefs=getPreferences(MODE_PRIVATE);
+            channels[i]=new Source(catalog.get(i).name(),prefs.getString(key+".manifest",null),prefs.getString(key+".license",null),prefs.getBoolean(key+".authorized",false));
+        }
+        refreshProviders();
 
         LinearLayout top = new LinearLayout(this);
         header = top;
@@ -401,12 +411,13 @@ public final class MainActivity extends Activity {
         mode.setTextColor(color);
         watchButton.setVisibility(View.VISIBLE);
         watchButton.setEnabled(true);
-        watchButton.setText(channels[index].playable()?"Regarder":"Ouvrir "+c.service());
+        SourceRouter.Route route=route(index);
+        watchButton.setText(route==SourceRouter.Route.NATIVE?"Regarder":route==SourceRouter.Route.OFFICIAL_APP?"Ouvrir "+c.service():"Voir les sources");
         watchButton.setNextFocusDownId(channelButtons.get(index).getId());
         setViewingFocus(false);
         styleWatch(watchButton.hasFocus());
         heroChannel.setVisibility(View.VISIBLE);
-        heroChannel.setText(c.name()+"  ·  "+(channels[index].playable()?"Lecteur intégré":c.service()));
+        heroChannel.setText(c.name()+"  ·  "+(route==SourceRouter.Route.NATIVE?"Flux configuré":route==SourceRouter.Route.RETRY?"Flux à vérifier":route==SourceRouter.Route.OFFICIAL_APP?c.service()+" installé":c.appPackage().isEmpty()?"Service web":c.service()+" non installé"));
         heroChannel.setTextColor(BRAND_GOLD);
         favorite.setVisibility(View.VISIBLE);
         favorite.setNextFocusDownId(channelButtons.get(index).getId());
@@ -761,15 +772,17 @@ public final class MainActivity extends Activity {
         LinearLayout bar=sheetHeader(panel,"Réglages","");
         Button back=navButton("Retour",false,dialog::dismiss);bar.addView(back,new LinearLayout.LayoutParams(dp(100),dp(42)));
         LinearLayout list=sheetList(panel);
-        String[] names={"Sources","Guide TV","Transitions cinématographiques","Aperçus vidéo","Laboratoire","Crédits des logos"};
+        String[] names={"Sources","Importer une liste M3U","B.tv · Bouygues Telecom","Guide TV","Transitions cinématographiques","Aperçus vidéo","Laboratoire","Crédits des logos"};
         String[] info={catalog.get(focusedIndex).name()+" · Service officiel ou flux autorisé",
+            "Importer plusieurs flux HTTPS autorisés",
+            "Chaînes selon votre abonnement Bouygues",
             guide==null?"Importer une grille XMLTV autorisée":"Grille XMLTV chargée",
             "Fond animé et mouvements de navigation",
             "Aperçu muet des sources natives autorisées",
             "Tests de lecture et mesures techniques",
             "Attributions Wikimedia Commons"};
-        String[] values={"","",cinematicMotion?"Activées":"Réduites",previewEnabled?"Activés":"Désactivés",labOpen?"Ouvert":"Fermé",""};
-        String[] icons={"Sources","Guide TV","Motion","Regarder","Laboratoire","Info"};
+        String[] values={"","",isProviderInstalled(BTV_PACKAGE)?"Installé":"Non installé","",cinematicMotion?"Activées":"Réduites",previewEnabled?"Activés":"Désactivés",labOpen?"Ouvert":"Fermé",""};
+        String[] icons={"Sources","Sources","Direct","Guide TV","Motion","Regarder","Laboratoire","Info"};
         java.util.ArrayList<View> rows=new java.util.ArrayList<>();
         for(int i=0;i<names.length;i++){
             int action=i;
@@ -787,12 +800,14 @@ public final class MainActivity extends Activity {
             row.setOnClickListener(v->{
                 dialog.dismiss();
                 if(action==0)showProviderOptions(focusedIndex);
-                else if(action==1)guideOptions();
-                else if(action==2){cinematicMotion=!cinematicMotion;getPreferences(MODE_PRIVATE).edit().putBoolean("cinematicMotion",cinematicMotion).apply();
+                else if(action==1)importPlaylistOptions();
+                else if(action==2)openBtv();
+                else if(action==3)guideOptions();
+                else if(action==4){cinematicMotion=!cinematicMotion;getPreferences(MODE_PRIVATE).edit().putBoolean("cinematicMotion",cinematicMotion).apply();
                     if(!cinematicMotion){artworkImage.animate().cancel();artworkImage.setAlpha(1f);artworkImage.setScaleX(1f);artworkImage.setScaleY(1f);artworkBack.animate().cancel();artworkBack.setImageDrawable(null);}
                     settingsMenu();}
-                else if(action==3){previewEnabled=!previewEnabled;getPreferences(MODE_PRIVATE).edit().putBoolean("videoPreview",previewEnabled).apply();if(!previewEnabled)stopPreview();settingsMenu();}
-                else if(action==4)toggleLab();
+                else if(action==5){previewEnabled=!previewEnabled;getPreferences(MODE_PRIVATE).edit().putBoolean("videoPreview",previewEnabled).apply();if(!previewEnabled)stopPreview();settingsMenu();}
+                else if(action==6)toggleLab();
                 else logoCredits();
             });
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(61));params.topMargin=dp(3);list.addView(row,params);rows.add(row);
@@ -1027,7 +1042,7 @@ public final class MainActivity extends Activity {
     }
     private void schedulePreview(int index){
         stopPreview();
-        if(!previewEnabled||!foreground||player!=null||!channels[index].playable())return;
+        if(!previewEnabled||!foreground||player!=null||!channels[index].playable()||failedNative[index])return;
         pendingPreview=()->{
             if(!foreground||!hasWindowFocus()||player!=null||!channelButtons.get(index).hasFocus())return;
             startMutedPreview(channels[index]);
@@ -1137,16 +1152,23 @@ public final class MainActivity extends Activity {
             showPlaybackControls();
         } else {
             stage.setFocusable(false);
+            setViewingFocus(true);
             fullscreen.requestFocus();
         }
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if(!full&&player!=null&&event.getAction()==KeyEvent.ACTION_DOWN&&event.getKeyCode()==KeyEvent.KEYCODE_BACK){
             stopPlayback();showIdle();fullscreen.setEnabled(false);fullscreen.setVisibility(View.GONE);
+            if(favoritesOnly&&!favorites.contains(catalog.get(focusedIndex).name()))setFavoritesOnly(false);
             preview(focusedIndex);channelButtons.get(focusedIndex).requestFocus();return true;
         }
         if(full&&event.getAction()==KeyEvent.ACTION_DOWN){
             int key=event.getKeyCode();
+            if(playingIndex>=0&&(key==KeyEvent.KEYCODE_CHANNEL_UP||key==KeyEvent.KEYCODE_CHANNEL_DOWN||
+                (playerControls.getVisibility()!=View.VISIBLE&&(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN)))){
+                if(event.getRepeatCount()==0)zap(key==KeyEvent.KEYCODE_CHANNEL_UP||key==KeyEvent.KEYCODE_DPAD_UP?1:-1);
+                return true;
+            }
             if(key==KeyEvent.KEYCODE_BACK){toggleFullscreen();return true;}
             if(key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){
                 if(playerControls.getVisibility()!=View.VISIBLE){showPlaybackControls();return true;}
@@ -1169,7 +1191,7 @@ public final class MainActivity extends Activity {
         focusedIndex = i;
         getPreferences(MODE_PRIVATE).edit().putString("lastChannel",catalog.get(i).name()).apply();
         Source src = channels[i];
-        if (src.playable()) { play(src); return; }
+        if (route(i)==SourceRouter.Route.NATIVE) { playChannel(i); return; }
         stopPlayback();
         showIdle();
         fullscreen.setEnabled(false);
@@ -1177,11 +1199,32 @@ public final class MainActivity extends Activity {
         preview(i);
         metrics.setText("Première image —   |   Interruptions —   |   Résolution —");
         ChannelCatalog.Channel c = catalog.get(i);
-        if (!launchPackage(c.appPackage())) showProviderOptions(i);
+        if (route(i)!=SourceRouter.Route.OFFICIAL_APP || !launchPackage(c.appPackage())) showProviderOptions(i);
     }
     private void reportStatus(String message){
-        if(playbackMetadata.getVisibility()==View.VISIBLE)status.setText(message);
+        if(!full&&playbackMetadata.getVisibility()==View.VISIBLE)status.setText(message);
         else android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_SHORT).show();
+    }
+    private boolean isProviderInstalled(String pkg){
+        if(pkg==null||pkg.isEmpty())return false;
+        try{return getPackageManager().getLeanbackLaunchIntentForPackage(pkg)!=null;}
+        catch(SecurityException ex){return false;}
+    }
+    private void refreshProviders(){
+        java.util.Map<String,Boolean> installed=new java.util.HashMap<>();
+        for(int i=0;i<catalog.size();i++){
+            String pkg=catalog.get(i).appPackage();
+            if(!installed.containsKey(pkg))installed.put(pkg,isProviderInstalled(pkg));
+            installedProvider[i]=installed.get(pkg);
+        }
+    }
+    private SourceRouter.Route route(int i){return SourceRouter.choose(channels[i].playable(),failedNative[i],installedProvider[i]);}
+    private void openStore(String pkg){
+        if(!openUri("market://details?id="+pkg)&&!openUri("https://play.google.com/store/apps/details?id="+pkg))
+            reportStatus("Google Play inaccessible sur cet appareil.");
+    }
+    private void openBtv(){
+        if(!launchPackage(BTV_PACKAGE))openStore(BTV_PACKAGE);
     }
     private boolean launchPackage(String pkg) {
         if (pkg == null || pkg.isEmpty()) return false;
@@ -1202,7 +1245,12 @@ public final class MainActivity extends Activity {
         ChannelCatalog.Channel c = catalog.get(i);
         java.util.ArrayList<String> labels = new java.util.ArrayList<>();
         java.util.ArrayList<Runnable> actions = new java.util.ArrayList<>();
-        if (!c.appPackage().isEmpty()) {
+        refreshProviders();
+        if(channels[i].playable()){
+            labels.add(failedNative[i]?"Réessayer le flux configuré":"Regarder dans Antenne.tv");
+            actions.add(()->playChannel(i));
+        }
+        if (installedProvider[i]) {
             labels.add("Ouvrir " + c.service());
             actions.add(() -> {
                 if (!launchPackage(c.appPackage())) reportStatus("Application non installée ou incompatible.");
@@ -1212,11 +1260,13 @@ public final class MainActivity extends Activity {
         actions.add(() -> {
             if (!openUri(c.website())) reportStatus("Site inaccessible : installez un service compatible.");
         });
-        if (!c.appPackage().isEmpty()) {
-            labels.add("Voir " + c.service() + " sur Google Play");
-            actions.add(() -> {
-                if (!openUri("market://details?id=" + c.appPackage())) reportStatus("Google Play indisponible.");
-            });
+        if (!c.appPackage().isEmpty()&&!installedProvider[i]) {
+            labels.add("Installer " + c.service() + " (Google Play)");
+            actions.add(() -> openStore(c.appPackage()));
+        }
+        if(c.number()>0){
+            labels.add(isProviderInstalled(BTV_PACKAGE)?"Ouvrir B.tv (selon abonnement)":"Installer B.tv (Bouygues)");
+            actions.add(this::openBtv);
         }
         if (c.molotovBasic()) {
             labels.add("Molotov — offre de base");
@@ -1240,7 +1290,7 @@ public final class MainActivity extends Activity {
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(16),dp(8),dp(16),dp(8));row.setId(View.generateViewId());row.setFocusable(true);row.setClickable(true);
             rowFocus(row,false);row.setOnFocusChangeListener((v,f)->rowFocus(row,f));
-            ImageView icon=new ImageView(this);icon.setImageDrawable(new UiIcon(j==labels.size()-1?"Sources":labels.get(j).startsWith("Site")?"Web":labels.get(j).startsWith("Voir")?"Store":"Regarder",BRAND_GOLD,dp(22)));icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            ImageView icon=new ImageView(this);icon.setImageDrawable(new UiIcon(j==labels.size()-1?"Sources":labels.get(j).startsWith("Site")?"Web":labels.get(j).startsWith("Installer")?"Store":"Regarder",BRAND_GOLD,dp(22)));icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             row.addView(icon,new LinearLayout.LayoutParams(dp(36),dp(36)));
             TextView label=text(labels.get(j),17,INK);label.setTypeface(uiBold);label.setPadding(dp(12),0,dp(8),0);
             row.addView(label,new LinearLayout.LayoutParams(0,-2,1));row.addView(text("›",20,BRAND_GOLD));
@@ -1255,13 +1305,21 @@ public final class MainActivity extends Activity {
         form.setPadding(dp(20), dp(8), dp(20), 0);
         EditText manifest = new EditText(this);
         manifest.setSingleLine(true); manifest.setHint("Manifeste HTTPS HLS ou DASH");
+        if(channels[i].playable())manifest.setText(channels[i].manifest());
         EditText license = new EditText(this);
         license.setSingleLine(true); license.setHint("Licence Widevine HTTPS (facultative)");
+        if(channels[i].playable()&&channels[i].license()!=null)license.setText(channels[i].license());
         CheckBox confirm = new CheckBox(this);
         confirm.setText("Le fournisseur autorise cette source dans un lecteur tiers.");
+        TextView privacy=text("Stockage local sur cet appareil. Ne saisissez pas vos identifiants de plateforme.",12,MUTED);
+        form.addView(privacy);
         form.addView(manifest); form.addView(license); form.addView(confirm);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Source autorisée • " + channels[i].label())
-            .setView(form).setPositiveButton("Tester", null).setNegativeButton("Annuler", null).create();
+        AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle("Source autorisée • "+channels[i].label())
+            .setView(form).setPositiveButton("Enregistrer et tester",null).setNegativeButton("Annuler",null);
+        if(channels[i].playable())builder.setNeutralButton("Retirer",(d,w)->{
+            saveSource(i,new Source(catalog.get(i).name(),null,null,false));if(player==null)preview(focusedIndex);
+        });
+        AlertDialog dialog=builder.create();
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             Source source = new Source(channels[i].label(), manifest.getText().toString().trim(),
                     license.getText().toString().trim(), confirm.isChecked());
@@ -1270,11 +1328,87 @@ public final class MainActivity extends Activity {
                 manifest.setError("Source HTTPS et confirmation requises");
                 return;
             }
-            channels[i] = source;
+            saveSource(i,source);
             dialog.dismiss();
-            play(source);
+            playChannel(i);
         }));
         dialog.show();
+    }
+    private void saveSource(int i,Source source){
+        channels[i]=source;failedNative[i]=false;
+        String key="source."+catalog.get(i).name();
+        android.content.SharedPreferences.Editor e=getPreferences(MODE_PRIVATE).edit();
+        if(source.playable())e.putString(key+".manifest",source.manifest()).putString(key+".license",source.license()).putBoolean(key+".authorized",true);
+        else e.remove(key+".manifest").remove(key+".license").remove(key+".authorized");
+        e.apply();
+    }
+    private void importPlaylistOptions(){
+        new AlertDialog.Builder(this).setTitle("Importer une liste M3U autorisée")
+            .setItems(new String[]{"Choisir un fichier M3U","Coller le texte M3U"},(d,w)->{
+                if(w==1){playlistDialog("");return;}
+                try{
+                    Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    picker.addCategory(Intent.CATEGORY_OPENABLE);picker.setType("*/*");
+                    startActivityForResult(picker,IMPORT_PLAYLIST);
+                }catch(android.content.ActivityNotFoundException ex){playlistDialog("");}
+            }).setNegativeButton("Retour",null).show();
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode!=IMPORT_PLAYLIST||resultCode!=RESULT_OK||data==null||data.getData()==null)return;
+        Uri uri=data.getData();
+        network.execute(()->{
+            try(java.io.InputStream in=getContentResolver().openInputStream(uri);
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+                if(in==null)throw new java.io.IOException();
+                byte[] buf=new byte[4096];int n;
+                while((n=in.read(buf))!=-1){if(out.size()+n>SourcePlaylist.MAX_CHARS)throw new java.io.IOException();out.write(buf,0,n);}
+                String body=out.toString("UTF-8");
+                runOnUiThread(()->{if(!isDestroyed())playlistDialog(body);});
+            }catch(Exception ex){runOnUiThread(()->{if(!isDestroyed())reportStatus("Fichier illisible ou trop volumineux");});}
+        });
+    }
+    private void playlistDialog(String initial){
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(18),0,dp(18),0);
+        EditText input=new EditText(this);input.setHint("#EXTM3U");input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setMinLines(3);input.setMaxLines(5);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(SourcePlaylist.MAX_CHARS)});input.setText(initial);
+        CheckBox consent=new CheckBox(this);consent.setText("J’ai l’autorisation du fournisseur pour lire ces flux dans un lecteur tiers.");
+        form.addView(input);form.addView(consent);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Liste M3U · HLS / DASH HTTPS").setView(form)
+            .setPositiveButton("Vérifier",null).setNegativeButton("Annuler",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            try{
+                java.util.Map<Integer,Source> sources=SourcePlaylist.parse(input.getText().toString(),consent.isChecked());
+                if(sources.isEmpty()){input.setError("Aucune chaîne reconnue avec un manifeste HTTPS compatible");return;}
+                StringBuilder names=new StringBuilder();int replace=0;
+                for(int i:sources.keySet()){
+                    if(channels[i].playable())replace++;
+                    if(names.length()>0)names.append(", ");names.append(catalog.get(i).name());
+                }
+                dialog.dismiss();
+                new AlertDialog.Builder(this).setTitle(sources.size()+" chaîne(s) reconnue(s)")
+                    .setMessage(names+"\n\nSources remplacées : "+replace+". La lecture reste à tester.")
+                    .setPositiveButton("Importer",(confirm,w)->{
+                        for(java.util.Map.Entry<Integer,Source> entry:sources.entrySet())saveSource(entry.getKey(),entry.getValue());
+                        if(player==null)preview(focusedIndex);reportStatus("Sources importées");
+                    }).setNegativeButton("Annuler",null).show();
+            }catch(IllegalArgumentException ex){input.setError(ex.getMessage());}
+        }));
+        dialog.show();
+    }
+    private void playChannel(int index){
+        if(!channels[index].playable())return;
+        int previous=focusedIndex;focusedIndex=index;
+        if(previous!=index)updateChannelFocus(channelButtons.get(previous),previous,false);
+        updateChannelFocus(channelButtons.get(index),index,channelButtons.get(index).hasFocus());
+        getPreferences(MODE_PRIVATE).edit().putString("lastChannel",catalog.get(index).name()).apply();
+        failedNative[index]=false;
+        play(channels[index]);playingIndex=index;
+        if(!full)toggleFullscreen();else showPlaybackControls();
+    }
+    private void zap(int direction){
+        int next=SourceRouter.nextNative(channels,playingIndex,direction,failedNative);
+        if(next>=0)playChannel(next);else reportStatus("Aucune autre source intégrée configurée");
     }
     private void play(Source s) {
         if (!s.playable()) return;
@@ -1343,9 +1477,18 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPlayerError(PlaybackException error) {
                 if (player != active) return;
-                showIdle();
-                placeholder.setText("Lecture indisponible");
-                status.setText("Échec • " + error.getErrorCodeName());
+                int failed=playingIndex;
+                if(failed>=0){
+                    failedNative[failed]=true;
+                    if(full)toggleFullscreen();
+                    stopPlayback();showIdle();fullscreen.setEnabled(false);fullscreen.setVisibility(View.GONE);
+                    if(favoritesOnly&&!favorites.contains(catalog.get(failed).name()))setFavoritesOnly(false);
+                    preview(failed);channelButtons.get(failed).requestFocus();
+                    showProviderOptions(failed);
+                    reportStatus("Lecture impossible · "+error.getErrorCodeName());
+                }else{
+                    showIdle();placeholder.setText("Lecture indisponible");status.setText("Échec · "+error.getErrorCodeName());
+                }
             }
         });
         active.setMediaItem(mediaItem(s));
@@ -1355,6 +1498,7 @@ public final class MainActivity extends Activity {
     private MediaItem mediaItem(Source s){
         MediaItem.Builder item = new MediaItem.Builder().setUri(s.manifest());
         String path = Uri.parse(s.manifest()).getPath();
+        if(path!=null)path=path.toLowerCase(java.util.Locale.ROOT);
         if (path != null && path.endsWith(".mpd")) item.setMimeType(MimeTypes.APPLICATION_MPD);
         if (path != null && path.endsWith(".m3u8")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
         if (s.license() != null && !s.license().trim().isEmpty()) {
@@ -1370,6 +1514,7 @@ public final class MainActivity extends Activity {
             + "   |   " + size.width + " × " + size.height);
     }
     private void stopPlayback() {
+        playingIndex=-1;
         if (guidePanel != null) guidePanel.animate().cancel();
         if (idleArt != null) idleArt.animate().cancel();
         if (artworkImage != null) artworkImage.animate().cancel();
@@ -1383,6 +1528,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onStart() {
         super.onStart(); foreground=true;
+        refreshProviders();
         tickHandler.removeCallbacks(guideTick);tickHandler.post(guideTick);
         if(!channelButtons.isEmpty()&&channelButtons.get(focusedIndex).hasFocus())schedulePreview(focusedIndex);
     }
