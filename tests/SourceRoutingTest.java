@@ -19,7 +19,7 @@ public final class SourceRoutingTest {
         check(SourceRouter.choose(true,true,true)==SourceRouter.Route.RETRY);
         check(SourceRouter.choose(false,false,true)==SourceRouter.Route.OFFICIAL_APP);
         check(SourceRouter.choose(false,false,false)==SourceRouter.Route.OPTIONS);
-        check(SourceRouter.choose(false,false,true,true)==SourceRouter.Route.EMBEDDED);
+        check(SourceRouter.choose(false,false,true,true)==SourceRouter.Route.OFFICIAL_APP);
         check(SourceRouter.choose(false,false,false,true)==SourceRouter.Route.EMBEDDED);
         check(SourceRouter.choose(true,false,true,true)==SourceRouter.Route.NATIVE);
         check(SourceRouter.choose(true,true,true,true)==SourceRouter.Route.RETRY);

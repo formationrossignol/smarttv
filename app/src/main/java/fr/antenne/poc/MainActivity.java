@@ -28,7 +28,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
-import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
@@ -44,9 +43,6 @@ public final class MainActivity extends Activity {
     private static final int GOLD = Color.rgb(197,164,109);
     private static final int LINE = Color.rgb(47,48,50);
     private static final int RAIL = Color.rgb(16,17,19);
-    private static final String CLEAR = "https://storage.googleapis.com/wvmedia/clear/h264/tears/tears.mpd";
-    private static final String DRM = "https://storage.googleapis.com/wvmedia/cenc/h264/tears/tears.mpd";
-    private static final String LICENSE = "https://proxy.uat.widevine.com/proxy?video_id=2015_tears&provider=widevine_test";
     private final java.util.List<ChannelCatalog.Channel> catalog = ChannelCatalog.ALL;
     private final Source[] channels = new Source[catalog.size()];
     private final boolean[] failedNative=new boolean[catalog.size()];
@@ -370,8 +366,8 @@ public final class MainActivity extends Activity {
         lab.setPadding(0, dp(10), 0, 0);
         LinearLayout tests = new LinearLayout(this);
         tests.setGravity(Gravity.CENTER_VERTICAL);
-        Button clear = actionButton("DASH clair", () -> play(new Source("Démo DASH claire", CLEAR, null, true)));
-        Button drm = actionButton("DASH Widevine", () -> play(new Source("Démo Widevine", DRM, LICENSE, true)));
+        Button clear = actionButton("Mire vidéo", () -> startActivity(new Intent(this,DiagnosticActivity.class)));
+        Button drm = actionButton("Direct Full HD", () -> startActivity(StreamDiagnosticActivity.lab(this)));
         tests.addView(clear, new LinearLayout.LayoutParams(dp(154), dp(42)));
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(170), dp(42));
         dl.leftMargin = dp(12);
@@ -801,7 +797,7 @@ public final class MainActivity extends Activity {
         LinearLayout bar=sheetHeader(panel,"Réglages","");
         Button back=navButton("Retour",false,dialog::dismiss);bar.addView(back,new LinearLayout.LayoutParams(dp(100),dp(42)));
         LinearLayout list=sheetList(panel);
-        String[] names={"Sources","Importer une liste M3U","État des sources","Guide TV","Transitions cinématographiques","Aperçus vidéo","Diagnostic vidéo","Laboratoire","Crédits des logos"};
+        String[] names={"Sources","Importer une liste M3U","État des sources","Guide TV","Transitions cinématographiques","Aperçus vidéo","Diagnostic vidéo","Direct de test HD","Laboratoire","Crédits des logos"};
         String[] info={catalog.get(focusedIndex).name()+" · Service officiel ou flux autorisé",
             "Importer plusieurs flux HTTPS autorisés",
             "Lecture intégrée, services officiels et disponibilité locale",
@@ -809,10 +805,11 @@ public final class MainActivity extends Activity {
             "Fond animé et mouvements de navigation",
             "Aperçu muet des sources natives autorisées",
             "Mire silencieuse · HLS et DASH local / HTTPS",
+            "Direct HLS Full HD · laboratoire local Mac (45 s)",
             "Tests de lecture et mesures techniques",
             "Attributions Wikimedia Commons"};
-        String[] values={"","","","",cinematicMotion?"Activées":"Réduites",previewEnabled?"Activés":"Désactivés","",labOpen?"Ouvert":"Fermé",""};
-        String[] icons={"Sources","Sources","Direct","Guide TV","Motion","Regarder","Laboratoire","Laboratoire","Info"};
+        String[] values={"","","","",cinematicMotion?"Activées":"Réduites",previewEnabled?"Activés":"Désactivés","","",labOpen?"Ouvert":"Fermé",""};
+        String[] icons={"Sources","Sources","Direct","Guide TV","Motion","Regarder","Laboratoire","Direct","Laboratoire","Info"};
         java.util.ArrayList<View> rows=new java.util.ArrayList<>();
         for(int i=0;i<names.length;i++){
             int action=i;
@@ -838,7 +835,8 @@ public final class MainActivity extends Activity {
                     settingsMenu();}
                 else if(action==5){previewEnabled=!previewEnabled;getPreferences(MODE_PRIVATE).edit().putBoolean("videoPreview",previewEnabled).apply();if(!previewEnabled)stopPreview();settingsMenu();}
                 else if(action==6)startActivity(new Intent(this,DiagnosticActivity.class));
-                else if(action==7)toggleLab();
+                else if(action==7)startActivity(StreamDiagnosticActivity.lab(this));
+                else if(action==8)toggleLab();
                 else logoCredits();
             });
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(61));params.topMargin=dp(3);list.addView(row,params);rows.add(row);
@@ -1249,7 +1247,7 @@ public final class MainActivity extends Activity {
             installedProvider[i]=installed.get(pkg);
         }
     }
-    private SourceRouter.Route route(int i){return SourceRouter.choose(channels[i].playable(),failedNative[i],installedProvider[i],OfficialPlayer.available(catalog.get(i).name()));}
+    private SourceRouter.Route route(int i){return SourceRouter.choose(channels[i].playable(),failedNative[i],installedProvider[i],false);}
     private void openStore(String pkg){
         if(!openUri("market://details?id="+pkg)&&!openUri("https://play.google.com/store/apps/details?id="+pkg))
             reportStatus("Google Play inaccessible sur cet appareil.");
@@ -1275,9 +1273,9 @@ public final class MainActivity extends Activity {
         for(int i=0;i<rows.length;i++){
             ChannelCatalog.Channel c=catalog.get(i);
             String state=channels[i].playable()?(failedNative[i]?"Flux natif en échec":"Flux natif configuré"):
-                OfficialPlayer.available(c.name())?"Lecteur intégré à tester":
                 installedProvider[i]?"Application installée":"Service externe à installer / ouvrir";
-            rows[i]=c.name()+" · "+state;
+            String check=StreamDiagnosticActivity.last(this,c.name());
+            rows[i]=c.name()+" · "+state+(check.isEmpty()?"":" · Dernier test : "+check);
         }
         new AlertDialog.Builder(this).setTitle("Sources · Sans abonnement opérateur")
             .setItems(rows,(d,i)->showProviderOptions(i))
@@ -1306,6 +1304,8 @@ public final class MainActivity extends Activity {
         if(channels[i].playable()){
             labels.add(failedNative[i]?"Réessayer le flux configuré":"Regarder dans Antenne.tv");
             actions.add(()->playChannel(i));
+            labels.add("Tester le direct (45 s)");
+            actions.add(()->startActivity(StreamDiagnosticActivity.channel(this,channels[i])));
         }
         if(OfficialPlayer.available(c.name())){
             labels.add("Lecteur officiel YouTube (à tester)");actions.add(()->openEmbedded(i));
@@ -1387,6 +1387,7 @@ public final class MainActivity extends Activity {
     }
     private void saveSource(int i,Source source){
         channels[i]=source;failedNative[i]=false;
+        StreamDiagnosticActivity.invalidate(this,catalog.get(i).name());
         String key="source."+catalog.get(i).name();
         android.content.SharedPreferences.Editor e=getPreferences(MODE_PRIVATE).edit();
         if(source.playable())e.putString(key+".manifest",source.manifest()).putString(key+".license",source.license()).putBoolean(key+".authorized",true);
@@ -1546,18 +1547,7 @@ public final class MainActivity extends Activity {
         active.prepare();
         active.play();
     }
-    private MediaItem mediaItem(Source s){
-        MediaItem.Builder item = new MediaItem.Builder().setUri(s.manifest());
-        String path = Uri.parse(s.manifest()).getPath();
-        if(path!=null)path=path.toLowerCase(java.util.Locale.ROOT);
-        if (path != null && path.endsWith(".mpd")) item.setMimeType(MimeTypes.APPLICATION_MPD);
-        if (path != null && path.endsWith(".m3u8")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
-        if (s.license() != null && !s.license().trim().isEmpty()) {
-            item.setDrmConfiguration(new MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID)
-                    .setLicenseUri(s.license()).build());
-        }
-        return item.build();
-    }
+    private MediaItem mediaItem(Source s){return MediaItems.authorized(s);}
     private long firstFrameMs = -1;
     private void refreshMetrics(long ms, VideoSize size) {
         if (ms >= 0) firstFrameMs = ms;

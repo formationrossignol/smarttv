@@ -19,6 +19,9 @@ public final class CatalogTest {
             !"https://www.m6.fr/m6/direct".equals(ChannelCatalog.ALL.get(5).website()) ||
             !"https://www.tf1.fr/tf1-series-films/direct".equals(ChannelCatalog.ALL.get(19).website()))
             throw new AssertionError("Wrong official direct destinations");
+        if (!"com.france24.androidapp.gtv".equals(ChannelCatalog.ALL.get(25).appPackage()) ||
+            !"fr.tv5monde.androidtv".equals(ChannelCatalog.ALL.get(26).appPackage()))
+            throw new AssertionError("Wrong official bonus apps");
         System.out.println("27 catalog entries validated (25 national and 2 bonus)");
     }
 }

@@ -9,8 +9,8 @@ public final class SourceRouter {
     }
     public static Route choose(boolean configured,boolean failed,boolean officialApp,boolean embedded){
         if(configured)return failed?Route.RETRY:Route.NATIVE;
-        if(embedded)return Route.EMBEDDED;
-        return officialApp?Route.OFFICIAL_APP:Route.OPTIONS;
+        if(officialApp)return Route.OFFICIAL_APP;
+        return embedded?Route.EMBEDDED:Route.OPTIONS;
     }
     public static int nextNative(Source[] sources,int current,int direction,boolean[] failed){
         if(current<0||current>=sources.length||direction==0)return -1;

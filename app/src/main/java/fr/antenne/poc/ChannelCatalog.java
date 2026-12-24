@@ -65,8 +65,8 @@ public final class ChannelCatalog {
             rmc(23, "RMC Story"),
             rmc(24, "RMC Découverte"),
             rmc(25, "RMC Life"),
-            france(0, "France 24", true),
-            new Channel(0, "TV5 Monde", "TV5MONDE", "", "https://europe.tv5monde.com/fr/direct", false)
+            new Channel(0, "France 24", "France 24", "com.france24.androidapp.gtv", "https://www.france24.com/fr/", true),
+            new Channel(0, "TV5 Monde", "TV5MONDE", "fr.tv5monde.androidtv", "https://europe.tv5monde.com/fr/direct", false)
     ));
     private ChannelCatalog() {}
 }

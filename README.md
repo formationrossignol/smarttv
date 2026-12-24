@@ -5,12 +5,12 @@ Laboratoire expérimental pour déterminer si un lecteur Android TV peut lire le
 ## Ce que ce POC fait réellement
 
 - Interface TV cinéma : fond noir, accents champagne, typographie éditoriale, composition horizontale, image d’ambiance originale générée et incrustée, panneau translucide et dégradés discrets, focus D-pad animé de 130–170 ms, fondu vidéo de 210–220 ms, panneau laboratoire séparé et mode plein écran.
-- Lecture des deux échantillons de démonstration DASH (clair et Widevine) documentés par ExoPlayer, avec mesure du premier rendu, des interruptions et de la résolution.
-- 25 chaînes nationales gratuites et 2 chaînes bonus, sans manifeste natif préconfiguré. France 24 dispose d’un candidat de lecteur officiel YouTube embarqué ; pour chaque chaîne, un flux natif HTTPS peut être renseigné seulement avec autorisation, sinon l’application propose le service officiel. La redirection vers le direct spécifique dépend du diffuseur.
+- Lecture des mires originales et silencieuses HLS/DASH et qualification du direct HLS Full HD, avec mesures de stabilité; test DRM sur une source autorisée configurée.
+- 25 chaînes nationales gratuites et 2 chaînes bonus, sans manifeste natif préconfiguré. France 24 dispose de son application Android TV officielle et d’un candidat de lecteur YouTube embarqué expérimental ; pour chaque chaîne, un flux natif HTTPS peut être renseigné seulement avec autorisation, sinon l’application propose le service officiel. La redirection vers le direct spécifique dépend du diffuseur.
 - Les URL explicitement configurées sont conservées dans les préférences privées de l’application et ne sont pas envoyées à une télémétrie.
 - Tests de validation des sources et workflow de compilation APK.
 
-Le POC ne valide pas en lui-même l'accès natif à TF1/M6. Les deux démonstrations sont des vidéos de test et non des chaînes en direct. Aucun contournement DRM, aucune API privée ou récupération de jeton.
+Le POC ne valide pas en lui-même l'accès natif à TF1/M6. Les mires sont des vidéos de test et non des chaînes TNT. Aucun contournement DRM, aucune API privée ou récupération de jeton.
 
 ## Compiler
 
@@ -196,3 +196,32 @@ Le test utilisateur a confirmé que YouTube officiel refuse l'émulateur TV util
 Tests locaux : `bash tests/lab-media-test.sh` (FFmpeg/FFprobe), `python3 tests/check-live-sources-test.py`. La CI valide également ces tests. La mire est générable via `bash scripts/generate-lab-media.sh`, sans téléchargement ni audio. Les tests de décodage FFmpeg ne prouvent pas le décodage Android ; la preuve est le rapport produit sur l'émulateur ou le matériel.
 
 Sources officielles : [Media3, compatibilité appareils](https://developer.android.com/media/media3/exoplayer/supported-devices), [Data API, search.list](https://developers.google.com/youtube/data/reference/rest/v3/search/list), [ressource videos](https://developers.google.com/youtube/data/reference/rest/v3/videos), [quotas](https://developers.google.com/youtube/data/determine_quota_cost).
+
+## 1.5.0 — Qualification du direct Full HD
+
+Sur l'émulateur Android TV API 36, les quatre tests 1.4.0 ont réussi : HLS local 904 ms, DASH local 286 ms, HLS HTTPS 1069 ms, DASH HTTPS 377 ms (mire silencieuse 480×270). Widevine L3 déclaré, aucune licence testée. Ce bilan n'est pas un test de chaîne TNT.
+
+### Vrai flux HLS en continu (sans programme tiers)
+
+Sur le Mac, démarrer l'émulateur puis, dans le dépôt :
+
+```bash
+brew install ffmpeg  # seulement si FFmpeg manque
+python3 scripts/live-lab.py
+```
+
+Le script fabrique une mire H.264 Full HD 1920×1080, 24 images/s, sans son. La fenêtre de segments de deux secondes évolue en temps réel, au lieu de lire un fichier VOD. Il utilise un serveur HTTP temporaire uniquement sur 127.0.0.1 et un tunnel ADB reverse vers localhost:18765. Aucun port LAN ni serveur distant; Ctrl+C stoppe FFmpeg, le tunnel et efface les fichiers temporaires. En présence de plusieurs appareils, ajouter `--serial IDENTIFIANT_ADB`. Le reste de l'application exige toujours HTTPS pour les sources configurées.
+
+Dans Antenne.tv : Réglages > Direct de test HD > Tester 45 s. Attendre la fin. Le résultat doit constater un manifeste live, au moins 40 secondes de lecture active sur 45, 300 images rendues au minimum et une hauteur vidéo de 1080 pixels. Ce test HLS est mono-débit : ne valide ni la HD des diffuseurs, ni leur accès Internet, ni leur DRM. Les mesures d'interruption et de retard dépendent du lecteur; elles ne constituent pas une mesure de latence de bout en bout.
+
+### Diagnostic individuel
+
+Dans les options d'une chaîne disposant d'un flux HTTPS autorisé configuré, choisir « Tester le direct (45 s) ». Le diagnostic utilise la même construction de MediaItem que la lecture ordinaire. Il mesure la première image, le statut direct, la résolution, les images rendues, les interruptions, la lecture active et, si une licence Widevine est renseignée, l'événement de chargement des clés. Il ne valide une source protégée que si cet événement a été observé et la lecture effective a satisfait les critères. Le dernier verdict (sans URL ni identifiant) apparaît dans État des sources; il est effacé si la configuration change. Les anciennes démos distantes sont remplacées par les mires originales silencieuses. Aucune licence ou source TNT n'est ajoutée par défaut.
+
+### Sources TV : état de faisabilité
+
+Les applications officielles restent des voies d'accès séparées. La possibilité de visionner gratuitement une chaîne sur son site ne prouve pas l'autorisation d'exploiter son manifeste dans un autre lecteur. Les CGU [M6+](https://www.m6.fr/conditions-generales-d-utilisation) prévoient un compte et, sur TV compatible, l'appairage; [France Télévisions](https://www.francetelevisions.fr/cgu) permet l'export du player selon ses conditions, pas l'extraction arbitraire du flux; [ARTE](https://corporate.arte.tv/fr/conditions-generales-dutilisation-cgu/) réserve l'intégration aux codes générés pour les vidéos éligibles. Aucun manifeste natif TNT tiers confirmé pour TF1/M6. Ne pas réutiliser les jetons ou contourner les DRM. Le script de recherche YouTube reste une option de vérification des métadonnées des directs officiels; il ne constitue pas un validateur de lecture native.
+
+Références techniques : [Media3 DASH](https://developer.android.com/media/media3/exoplayer/dash), [configuration réseau Android et ADB reverse](https://developer.android.com/codelabs/android-network-security-config?hl=fr), [Widevine](https://developers.google.com/widevine/drm/overview).
+
+France 24 : correction de la destination qui pointait vers france.tv; le catalogue propose désormais [France 24 - Android TV](https://play.google.com/store/apps/details?id=com.france24.androidapp.gtv) et son propre site. [TV5MONDE Europe](https://play.google.com/store/apps/details?id=fr.tv5monde.androidtv) est également référencée. Leur compatibilité/disponibilité Play Store sur l’émulateur français reste à tester. Le lecteur YouTube expérimental de France 24 n’est plus l’action principale : l’application officielle installée est prioritaire, sinon le menu des sources s’ouvre.
