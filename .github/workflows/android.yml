@@ -25,6 +25,10 @@ jobs:
           java -cp /tmp/antenne-tests fr.antenne.poc.CatalogTest
           java -cp /tmp/antenne-tests fr.antenne.poc.GuideTest
           java -cp /tmp/antenne-tests fr.antenne.poc.SourceRoutingTest
+      - name: Validate public live metadata filters (mocked)
+        run: python3 tests/check-live-sources-test.py
+      - name: Validate silent HLS and DASH fixtures
+        run: bash tests/lab-media-test.sh
       - name: Validate macOS deploy script (simulated)
         run: bash tests/deploy-mac-test.sh
       - name: Install Android SDK

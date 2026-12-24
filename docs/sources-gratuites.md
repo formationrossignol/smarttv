@@ -39,3 +39,10 @@ Compilation et tests Java ne prouvent pas la lecture sur un appareil. Aucun méd
 ### Retour du test utilisateur — 24 décembre 2026
 
 L'ancien identifiant France 24 indiqué ci-dessus est indisponible ; ne plus l'utiliser. Le lien du direct publié dans la description de la [chaîne officielle France 24 en anglais](https://www.youtube.com/channel/UCQfwfsi5VrQ8yKZ-UWmAEFg) renvoie à https://f24.my/YTliveFR. La version 1.3.1 tente uniquement les redirections publiques depuis la page de direct de la chaîne et ce lien. La destination réelle de ces redirections n'a pas été vérifiée depuis notre environnement, et la résolution peut échouer si YouTube renvoie une page HTML plutôt qu'une redirection. Dans ce cas, ouvrir la page du direct officielle, sans contournement.
+
+## Critère d'achat — 1.4.0
+
+- L'émulateur utilisateur affiche un refus de compatibilité dans YouTube officiel ; le résolveur de liens n'a pas trouvé de vidéo valide. Ne pas traiter ces deux symptômes comme une preuve d'incompatibilité Xiaomi.
+- Priorité : 4 tests de lecture de la mire locale/HTTPS, puis validation sur les services officiels. L'indication Widevine est descriptive seulement.
+- L'API documentée [search.list](https://developers.google.com/youtube/data/reference/rest/v3/search/list) filtre les diffusions actives et intégrables ; [videos](https://developers.google.com/youtube/data/reference/rest/v3/videos) permet de contrôler le statut et les horaires du direct. Un script local vérifie ces champs pour France 24 / franceinfo, sans secret dans le dépôt. Ne pas qualifier les résultats de chaînes natives ; la lecture demeure dans le lecteur YouTube officiel, si celui-ci l'autorise.
+- Les sources tierces recensées n'apportent pas d'autorisation vérifiable d'utiliser les manifestes des diffuseurs. Aucun nouveau flux TNT natif n'a donc été préconfiguré. Les portails officiels de l'Assemblée nationale/Sénat ne constituent pas les chaînes TNT LCP/Public Sénat 24 h/24, et sont parfois hors séance.

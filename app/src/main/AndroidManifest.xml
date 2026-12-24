@@ -13,6 +13,7 @@
     <application android:label="Antenne.tv" android:theme="@style/AppTheme"
         android:banner="@mipmap/tv_banner" android:icon="@mipmap/tv_icon"
         android:allowBackup="false" android:usesCleartextTraffic="false">
+        <activity android:name=".DiagnosticActivity" android:exported="false" android:screenOrientation="landscape"/>
         <activity android:name=".EmbeddedPlayerActivity" android:exported="false" android:screenOrientation="landscape"/>
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape">
             <intent-filter>

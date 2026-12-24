@@ -9,3 +9,6 @@ local.properties
 .env
 # Downloaded channel trademarks (see assets/logo_catalog.tsv)
 app/src/main/assets/logos/
+
+__pycache__/
+*.pyc

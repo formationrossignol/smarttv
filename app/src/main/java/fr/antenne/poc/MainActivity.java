@@ -801,17 +801,18 @@ public final class MainActivity extends Activity {
         LinearLayout bar=sheetHeader(panel,"Réglages","");
         Button back=navButton("Retour",false,dialog::dismiss);bar.addView(back,new LinearLayout.LayoutParams(dp(100),dp(42)));
         LinearLayout list=sheetList(panel);
-        String[] names={"Sources","Importer une liste M3U","État des sources","Guide TV","Transitions cinématographiques","Aperçus vidéo","Laboratoire","Crédits des logos"};
+        String[] names={"Sources","Importer une liste M3U","État des sources","Guide TV","Transitions cinématographiques","Aperçus vidéo","Diagnostic vidéo","Laboratoire","Crédits des logos"};
         String[] info={catalog.get(focusedIndex).name()+" · Service officiel ou flux autorisé",
             "Importer plusieurs flux HTTPS autorisés",
             "Lecture intégrée, services officiels et disponibilité locale",
             guide==null?"Importer une grille XMLTV autorisée":"Grille XMLTV chargée",
             "Fond animé et mouvements de navigation",
             "Aperçu muet des sources natives autorisées",
+            "Mire silencieuse · HLS et DASH local / HTTPS",
             "Tests de lecture et mesures techniques",
             "Attributions Wikimedia Commons"};
-        String[] values={"","","","",cinematicMotion?"Activées":"Réduites",previewEnabled?"Activés":"Désactivés",labOpen?"Ouvert":"Fermé",""};
-        String[] icons={"Sources","Sources","Direct","Guide TV","Motion","Regarder","Laboratoire","Info"};
+        String[] values={"","","","",cinematicMotion?"Activées":"Réduites",previewEnabled?"Activés":"Désactivés","",labOpen?"Ouvert":"Fermé",""};
+        String[] icons={"Sources","Sources","Direct","Guide TV","Motion","Regarder","Laboratoire","Laboratoire","Info"};
         java.util.ArrayList<View> rows=new java.util.ArrayList<>();
         for(int i=0;i<names.length;i++){
             int action=i;
@@ -836,7 +837,8 @@ public final class MainActivity extends Activity {
                     if(!cinematicMotion){artworkImage.animate().cancel();artworkImage.setAlpha(1f);artworkImage.setScaleX(1f);artworkImage.setScaleY(1f);artworkBack.animate().cancel();artworkBack.setImageDrawable(null);}
                     settingsMenu();}
                 else if(action==5){previewEnabled=!previewEnabled;getPreferences(MODE_PRIVATE).edit().putBoolean("videoPreview",previewEnabled).apply();if(!previewEnabled)stopPreview();settingsMenu();}
-                else if(action==6)toggleLab();
+                else if(action==6)startActivity(new Intent(this,DiagnosticActivity.class));
+                else if(action==7)toggleLab();
                 else logoCredits();
             });
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(61));params.topMargin=dp(3);list.addView(row,params);rows.add(row);
