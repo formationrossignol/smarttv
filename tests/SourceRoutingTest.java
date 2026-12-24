@@ -19,6 +19,13 @@ public final class SourceRoutingTest {
         check(SourceRouter.choose(true,true,true)==SourceRouter.Route.RETRY);
         check(SourceRouter.choose(false,false,true)==SourceRouter.Route.OFFICIAL_APP);
         check(SourceRouter.choose(false,false,false)==SourceRouter.Route.OPTIONS);
+        check(SourceRouter.choose(false,false,true,true)==SourceRouter.Route.EMBEDDED);
+        check(SourceRouter.choose(false,false,false,true)==SourceRouter.Route.EMBEDDED);
+        check(SourceRouter.choose(true,false,true,true)==SourceRouter.Route.NATIVE);
+        check(SourceRouter.choose(true,true,true,true)==SourceRouter.Route.RETRY);
+        check(OfficialPlayer.available("France 24")&&!OfficialPlayer.available("TF1")&&!OfficialPlayer.available("M6"));
+        check(OfficialPlayer.embedUrl().equals("https://www.youtube.com/embed/l8PMl7tUDIE"));
+        check(Source.https(OfficialPlayer.watchUrl()));
         Source[] all={sources.get(0),sources.get(1),new Source("France 3",null,null,false)};
         check(SourceRouter.nextNative(all,0,1,new boolean[3])==1);
         check(SourceRouter.nextNative(all,0,-1,new boolean[3])==1);

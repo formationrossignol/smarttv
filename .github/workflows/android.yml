@@ -20,7 +20,7 @@ jobs:
       - name: Validate source policy
         run: |
           mkdir -p /tmp/antenne-tests
-          javac --release 17 -d /tmp/antenne-tests app/src/main/java/fr/antenne/poc/Source.java app/src/main/java/fr/antenne/poc/ChannelCatalog.java app/src/main/java/fr/antenne/poc/ProgrammeGuide.java app/src/main/java/fr/antenne/poc/Ambience.java app/src/main/java/fr/antenne/poc/SourcePlaylist.java app/src/main/java/fr/antenne/poc/SourceRouter.java tests/SourceTest.java tests/CatalogTest.java tests/GuideTest.java tests/SourceRoutingTest.java
+          javac --release 17 -d /tmp/antenne-tests app/src/main/java/fr/antenne/poc/Source.java app/src/main/java/fr/antenne/poc/ChannelCatalog.java app/src/main/java/fr/antenne/poc/ProgrammeGuide.java app/src/main/java/fr/antenne/poc/Ambience.java app/src/main/java/fr/antenne/poc/SourcePlaylist.java app/src/main/java/fr/antenne/poc/SourceRouter.java app/src/main/java/fr/antenne/poc/OfficialPlayer.java tests/SourceTest.java tests/CatalogTest.java tests/GuideTest.java tests/SourceRoutingTest.java
           java -cp /tmp/antenne-tests fr.antenne.poc.SourceTest
           java -cp /tmp/antenne-tests fr.antenne.poc.CatalogTest
           java -cp /tmp/antenne-tests fr.antenne.poc.GuideTest

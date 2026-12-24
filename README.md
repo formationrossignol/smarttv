@@ -6,8 +6,8 @@ Laboratoire expérimental pour déterminer si un lecteur Android TV peut lire le
 
 - Interface TV cinéma : fond noir, accents champagne, typographie éditoriale, composition horizontale, image d’ambiance originale générée et incrustée, panneau translucide et dégradés discrets, focus D-pad animé de 130–170 ms, fondu vidéo de 210–220 ms, panneau laboratoire séparé et mode plein écran.
 - Lecture des deux échantillons de démonstration DASH (clair et Widevine) documentés par ExoPlayer, avec mesure du premier rendu, des interruptions et de la résolution.
-- 25 chaînes nationales gratuites et 2 chaînes bonus **sans flux de diffusion préconfiguré**. Pour chaque chaîne, un flux natif HTTPS peut être renseigné seulement avec autorisation; sinon l’app lance le service Android TV officiel quand il est installé, ou propose le site / Google Play / Molotov Basic si applicable. La redirection vers le direct spécifique dépend du diffuseur.
-- Les URL saisies restent en mémoire, et ne sont ni stockées ni envoyées à une télémétrie.
+- 25 chaînes nationales gratuites et 2 chaînes bonus, sans manifeste natif préconfiguré. France 24 dispose d’un candidat de lecteur officiel YouTube embarqué ; pour chaque chaîne, un flux natif HTTPS peut être renseigné seulement avec autorisation, sinon l’application propose le service officiel. La redirection vers le direct spécifique dépend du diffuseur.
+- Les URL explicitement configurées sont conservées dans les préférences privées de l’application et ne sont pas envoyées à une télémétrie.
 - Tests de validation des sources et workflow de compilation APK.
 
 Le POC ne valide pas en lui-même l'accès natif à TF1/M6. Les deux démonstrations sont des vidéos de test et non des chaînes en direct. Aucun contournement DRM, aucune API privée ou récupération de jeton.
@@ -164,3 +164,15 @@ Icône carrée « A. » ivoire et or champagne, avec couches adaptatives pour An
 - Zapping natif en plein écran via touche chaîne +/− ou haut/bas lorsque les commandes sont masquées. Ne parcourt que les sources configurées, non marquées en échec durant la session. Si un flux natif échoue, affiche le code d'erreur et revient aux options de source.
 - Aucune nouvelle URL de flux TNT préconfigurée : les CGU [France Télévisions](https://www.francetelevisions.fr/cgu), [M6+](https://www.m6.fr/conditions-generales-d-utilisation) / [TF1+](https://www.tf1.fr/conditions-generales) et [ARTE](https://corporate.arte.tv/fr/conditions-generales-dutilisation-cgu/) ne documentent pas ici d'accès natif tiers exploitable sans accord. B.tv n'est pas une API de flux publics ; ne pas réutiliser ses identifiants, cookies, DRM ou jetons. [Le Multiposte Free](https://assistance.free.fr/articles/99) est documenté pour ses abonnés et son réseau local, non pour Bouygues.
 - Les tests Java utilisent uniquement des URL fictives ; compilation et essais physiques restent distincts des vérifications de parsing.
+
+## 1.3.0 — Indépendance opérateur (24 décembre 2026)
+
+- Aucune dépendance à B.tv, Molotov ou un abonnement TV opérateur : leurs raccourcis ont été retirés. Les services de diffusion restent indépendants et peuvent nécessiter un compte gratuit, la publicité, un appareil compatible et une présence en France.
+- Premier candidat de lecture intégrée : France 24, **lecteur officiel YouTube**, distinct d'un flux natif Media3. Depuis la chaîne France 24, sélectionner Regarder puis utiliser les commandes du lecteur officiel. En cas de refus, le bouton Ouvrir YouTube délègue au service externe ; france.tv reste proposé dans les sources. Aucune extraction vidéo ni lecture en arrière-plan.
+- Les liens de TF1, TMC, TFX, LCI, TF1 Séries Films, M6, W9, Gulli, 6ter, BFMTV, RMC Découverte, LCP/Public Sénat et L'Équipe ciblent désormais des pages officielles de direct. Si l'application officielle reconnaît le lien Android, ouverture de ce lien ; sinon ouverture normale de l'application. La sélection du direct et la lecture ne sont pas garanties.
+- Réglages > État des sources montre les configurations natives, le lecteur embarqué expérimental ou le service officiel installé / à ouvrir. Un état « configuré » n'est pas une preuve de lecture. Les programmes fictifs sont désactivés par défaut.
+- Guide TV : après un premier import XMLTV réussi avec consentement explicite aux actualisations, l'adresse est conservée localement. Actualisation au démarrage puis toutes les trois heures lorsque l'application est ouverte ; actualisation manuelle possible. La grille reste en mémoire pendant la session. Retirer le guide révoque les futures actualisations (une requête déjà en cours peut se terminer, mais son résultat est ignoré).
+
+**État du POC** : 0 flux TNT natifs préconfigurés, 1 lecteur officiel embarqué candidat (France 24), 27 destinations de chaînes. Le playback France 24, le D-pad, les demandes de consentement et les contrôles du lecteur restent à tester sur émulateur et sur Xiaomi TV Stick. L'application n'intègre pas les identifiants des diffuseurs et ne prétend pas disposer de droits sur les manifestes des chaînes.
+
+Étude de sources et critères de validation : [docs/sources-gratuites.md](docs/sources-gratuites.md).

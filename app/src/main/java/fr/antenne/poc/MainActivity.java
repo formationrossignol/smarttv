@@ -51,7 +51,6 @@ public final class MainActivity extends Activity {
     private final Source[] channels = new Source[catalog.size()];
     private final boolean[] failedNative=new boolean[catalog.size()];
     private final boolean[] installedProvider=new boolean[catalog.size()];
-    private static final String BTV_PACKAGE="fr.bouyguestelecom.tv.bbui";
     private static final int IMPORT_PLAYLIST=410;
     private int playingIndex=-1;
     private ExoPlayer player;
@@ -77,9 +76,13 @@ public final class MainActivity extends Activity {
     private TextView guideDetails;
     private ProgressBar guideProgress;
     private ProgrammeGuide guide;
+    private long guideUpdatedAt;
+    private int guideGeneration;
+    private boolean guideLoading;
+    private static final long GUIDE_REFRESH_MS=3*60*60*1000L;
     private final java.util.Map<Integer,String[]> logoCatalog = new java.util.HashMap<>();
     private final java.util.Map<Integer,Bitmap> offlineLogos = new java.util.HashMap<>();
-    private boolean demoGuide = true;
+    private boolean demoGuide = false;
     private String currentArtwork;
     private final java.util.concurrent.ExecutorService network = java.util.concurrent.Executors.newFixedThreadPool(3);
     private final android.os.Handler tickHandler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -90,6 +93,7 @@ public final class MainActivity extends Activity {
         @Override public void run() {
             if (clockView!=null) clockView.setText(clock(System.currentTimeMillis()));
             if (player == null && !isDestroyed()) preview(focusedIndex);
+            if(foreground)refreshSavedGuide();
             tickHandler.postDelayed(this, 30000);
         }
     };
@@ -412,12 +416,12 @@ public final class MainActivity extends Activity {
         watchButton.setVisibility(View.VISIBLE);
         watchButton.setEnabled(true);
         SourceRouter.Route route=route(index);
-        watchButton.setText(route==SourceRouter.Route.NATIVE?"Regarder":route==SourceRouter.Route.OFFICIAL_APP?"Ouvrir "+c.service():"Voir les sources");
+        watchButton.setText(route==SourceRouter.Route.NATIVE||route==SourceRouter.Route.EMBEDDED?"Regarder":route==SourceRouter.Route.OFFICIAL_APP?"Ouvrir "+c.service():"Voir les sources");
         watchButton.setNextFocusDownId(channelButtons.get(index).getId());
         setViewingFocus(false);
         styleWatch(watchButton.hasFocus());
         heroChannel.setVisibility(View.VISIBLE);
-        heroChannel.setText(c.name()+"  ·  "+(route==SourceRouter.Route.NATIVE?"Flux configuré":route==SourceRouter.Route.RETRY?"Flux à vérifier":route==SourceRouter.Route.OFFICIAL_APP?c.service()+" installé":c.appPackage().isEmpty()?"Service web":c.service()+" non installé"));
+        heroChannel.setText(c.name()+"  ·  "+(route==SourceRouter.Route.NATIVE?"Flux configuré":route==SourceRouter.Route.RETRY?"Flux à vérifier":route==SourceRouter.Route.EMBEDDED?"Lecteur YouTube · expérimental":route==SourceRouter.Route.OFFICIAL_APP?c.service()+" installé":c.appPackage().isEmpty()?"Service web":c.service()+" non installé"));
         heroChannel.setTextColor(BRAND_GOLD);
         favorite.setVisibility(View.VISIBLE);
         favorite.setNextFocusDownId(channelButtons.get(index).getId());
@@ -480,10 +484,17 @@ public final class MainActivity extends Activity {
     }
     private void guideOptions() {
         new AlertDialog.Builder(this).setTitle("Guide TV · XMLTV")
-            .setItems(new String[]{"XML TV Fr · source externe à confirmer", "Importer un autre guide autorisé (HTTPS)", "Aperçu de démonstration", "Masquer la démonstration", "Crédits des logos"},(d,w)->{
-                if(w==0||w==1)configureGuide(w==0);
-                else if(w==4)logoCredits();
-                else {demoGuide=w==2; guide=null; refreshLogos();if(player==null)preview(focusedIndex);}
+            .setItems(new String[]{"Actualiser le guide enregistré", "XML TV Fr · source externe à confirmer", "Importer un autre guide autorisé (HTTPS)", "Aperçu de démonstration", "Retirer le guide et son autorisation", "Crédits des logos"},(d,w)->{
+                if(w==0){
+                    String saved=getPreferences(MODE_PRIVATE).getString("guideSource","");
+                    if(Source.https(saved))loadGuide(saved,false);else configureGuide(true);
+                }else if(w==1||w==2)configureGuide(w==1);
+                else if(w==5)logoCredits();
+                else {
+                    ++guideGeneration;guideLoading=false;guideUpdatedAt=0;guide=null;demoGuide=w==3;
+                    getPreferences(MODE_PRIVATE).edit().remove("guideSource").apply();
+                    refreshLogos();if(player==null)preview(focusedIndex);
+                }
             }).setNegativeButton("Retour",null).show();
     }
     private void configureGuide(boolean suggested) {
@@ -491,26 +502,44 @@ public final class MainActivity extends Activity {
         form.setPadding(dp(20),dp(8),dp(20),0);
         EditText url=new EditText(this);url.setSingleLine(true);url.setHint("https://…/guide.xml.gz");
         if(suggested)url.setText("https://xmltvfr.fr/xmltv/xmltv_tnt.xml.gz");
+        else url.setText(getPreferences(MODE_PRIVATE).getString("guideSource",""));
         CheckBox allow=new CheckBox(this);
-        allow.setText("Je suis autorisé à utiliser ce guide et ses images (logos, programmes).");
+        allow.setText("Je suis autorisé à utiliser ce guide et ses images, y compris pour ses actualisations automatiques.");
         form.addView(url);form.addView(allow);
         AlertDialog d=new AlertDialog.Builder(this).setTitle("Source du guide").setView(form)
             .setPositiveButton("Importer",null).setNegativeButton("Annuler",null).create();
         d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b->{
             String source=url.getText().toString().trim();
             if(!allow.isChecked()||!Source.https(source)){url.setError("HTTPS et autorisation requis");return;}
-            d.dismiss();reportStatus("Chargement du guide…");
-            network.execute(()->{
-                try {
-                    ProgrammeGuide result=ProgrammeGuide.fetch(source);
-                    runOnUiThread(()->{
-                        if(isDestroyed())return;
-                        guide=result;demoGuide=false;refreshLogos();if(player==null)preview(focusedIndex);
-                    });
-                }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())reportStatus("Guide inaccessible ou invalide");});}
-            });
+            d.dismiss();loadGuide(source,true);
         }));
         d.show();
+    }
+    private void loadGuide(String source,boolean remember){
+        if(!Source.https(source)||network.isShutdown())return;
+        int generation=++guideGeneration;guideLoading=true;
+        if(remember)reportStatus("Chargement du guide…");
+        network.execute(()->{
+            try{
+                ProgrammeGuide result=ProgrammeGuide.fetch(source);
+                runOnUiThread(()->{
+                    if(isDestroyed()||generation!=guideGeneration)return;
+                    guideLoading=false;guideUpdatedAt=SystemClock.elapsedRealtime();
+                    if(remember)getPreferences(MODE_PRIVATE).edit().putString("guideSource",source).apply();
+                    guide=result;demoGuide=false;refreshLogos();if(player==null)preview(focusedIndex);
+                });
+            }catch(Exception e){runOnUiThread(()->{
+                if(isDestroyed()||generation!=guideGeneration)return;
+                guideLoading=false;guideUpdatedAt=SystemClock.elapsedRealtime();
+                if(foreground)reportStatus("Guide inaccessible · dernière grille conservée");
+            });}
+        });
+    }
+    private void refreshSavedGuide(){
+        if(guideLoading||demoGuide)return;
+        String saved=getPreferences(MODE_PRIVATE).getString("guideSource","");
+        if(Source.https(saved)&&(guideUpdatedAt==0||SystemClock.elapsedRealtime()-guideUpdatedAt>=GUIDE_REFRESH_MS))
+            loadGuide(saved,false);
     }
     private ImageView newArtworkView(){
         ImageView view=new ImageView(this);
@@ -772,16 +801,16 @@ public final class MainActivity extends Activity {
         LinearLayout bar=sheetHeader(panel,"Réglages","");
         Button back=navButton("Retour",false,dialog::dismiss);bar.addView(back,new LinearLayout.LayoutParams(dp(100),dp(42)));
         LinearLayout list=sheetList(panel);
-        String[] names={"Sources","Importer une liste M3U","B.tv · Bouygues Telecom","Guide TV","Transitions cinématographiques","Aperçus vidéo","Laboratoire","Crédits des logos"};
+        String[] names={"Sources","Importer une liste M3U","État des sources","Guide TV","Transitions cinématographiques","Aperçus vidéo","Laboratoire","Crédits des logos"};
         String[] info={catalog.get(focusedIndex).name()+" · Service officiel ou flux autorisé",
             "Importer plusieurs flux HTTPS autorisés",
-            "Chaînes selon votre abonnement Bouygues",
+            "Lecture intégrée, services officiels et disponibilité locale",
             guide==null?"Importer une grille XMLTV autorisée":"Grille XMLTV chargée",
             "Fond animé et mouvements de navigation",
             "Aperçu muet des sources natives autorisées",
             "Tests de lecture et mesures techniques",
             "Attributions Wikimedia Commons"};
-        String[] values={"","",isProviderInstalled(BTV_PACKAGE)?"Installé":"Non installé","",cinematicMotion?"Activées":"Réduites",previewEnabled?"Activés":"Désactivés",labOpen?"Ouvert":"Fermé",""};
+        String[] values={"","","","",cinematicMotion?"Activées":"Réduites",previewEnabled?"Activés":"Désactivés",labOpen?"Ouvert":"Fermé",""};
         String[] icons={"Sources","Sources","Direct","Guide TV","Motion","Regarder","Laboratoire","Info"};
         java.util.ArrayList<View> rows=new java.util.ArrayList<>();
         for(int i=0;i<names.length;i++){
@@ -801,7 +830,7 @@ public final class MainActivity extends Activity {
                 dialog.dismiss();
                 if(action==0)showProviderOptions(focusedIndex);
                 else if(action==1)importPlaylistOptions();
-                else if(action==2)openBtv();
+                else if(action==2)showSourceStatus();
                 else if(action==3)guideOptions();
                 else if(action==4){cinematicMotion=!cinematicMotion;getPreferences(MODE_PRIVATE).edit().putBoolean("cinematicMotion",cinematicMotion).apply();
                     if(!cinematicMotion){artworkImage.animate().cancel();artworkImage.setAlpha(1f);artworkImage.setScaleX(1f);artworkImage.setScaleY(1f);artworkBack.animate().cancel();artworkBack.setImageDrawable(null);}
@@ -1190,7 +1219,6 @@ public final class MainActivity extends Activity {
         stopPreview();
         focusedIndex = i;
         getPreferences(MODE_PRIVATE).edit().putString("lastChannel",catalog.get(i).name()).apply();
-        Source src = channels[i];
         if (route(i)==SourceRouter.Route.NATIVE) { playChannel(i); return; }
         stopPlayback();
         showIdle();
@@ -1199,7 +1227,8 @@ public final class MainActivity extends Activity {
         preview(i);
         metrics.setText("Première image —   |   Interruptions —   |   Résolution —");
         ChannelCatalog.Channel c = catalog.get(i);
-        if (route(i)!=SourceRouter.Route.OFFICIAL_APP || !launchPackage(c.appPackage())) showProviderOptions(i);
+        if(route(i)==SourceRouter.Route.EMBEDDED){openEmbedded(i);return;}
+        if (route(i)!=SourceRouter.Route.OFFICIAL_APP || !launchOfficial(c)) showProviderOptions(i);
     }
     private void reportStatus(String message){
         if(!full&&playbackMetadata.getVisibility()==View.VISIBLE)status.setText(message);
@@ -1218,13 +1247,39 @@ public final class MainActivity extends Activity {
             installedProvider[i]=installed.get(pkg);
         }
     }
-    private SourceRouter.Route route(int i){return SourceRouter.choose(channels[i].playable(),failedNative[i],installedProvider[i]);}
+    private SourceRouter.Route route(int i){return SourceRouter.choose(channels[i].playable(),failedNative[i],installedProvider[i],OfficialPlayer.available(catalog.get(i).name()));}
     private void openStore(String pkg){
         if(!openUri("market://details?id="+pkg)&&!openUri("https://play.google.com/store/apps/details?id="+pkg))
             reportStatus("Google Play inaccessible sur cet appareil.");
     }
-    private void openBtv(){
-        if(!launchPackage(BTV_PACKAGE))openStore(BTV_PACKAGE);
+    private void openEmbedded(int i){
+        if(!OfficialPlayer.available(catalog.get(i).name()))return;
+        startActivity(new Intent(this,EmbeddedPlayerActivity.class));
+    }
+    private boolean launchOfficial(ChannelCatalog.Channel c){
+        // Public HTTPS destination: only hand off to the publisher's installed package.
+        // If it does not advertise an intent for the link, open its normal TV entry point.
+        if(!c.appPackage().isEmpty()){
+            try{
+                startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(c.website())).setPackage(c.appPackage()));
+                return true;
+            }catch(android.content.ActivityNotFoundException|SecurityException ignored){}
+        }
+        return launchPackage(c.appPackage());
+    }
+    private void showSourceStatus(){
+        refreshProviders();
+        String[] rows=new String[catalog.size()];
+        for(int i=0;i<rows.length;i++){
+            ChannelCatalog.Channel c=catalog.get(i);
+            String state=channels[i].playable()?(failedNative[i]?"Flux natif en échec":"Flux natif configuré"):
+                OfficialPlayer.available(c.name())?"Lecteur intégré à tester":
+                installedProvider[i]?"Application installée":"Service externe à installer / ouvrir";
+            rows[i]=c.name()+" · "+state;
+        }
+        new AlertDialog.Builder(this).setTitle("Sources · Sans abonnement opérateur")
+            .setItems(rows,(d,i)->showProviderOptions(i))
+            .setNegativeButton("Retour",null).show();
     }
     private boolean launchPackage(String pkg) {
         if (pkg == null || pkg.isEmpty()) return false;
@@ -1250,10 +1305,13 @@ public final class MainActivity extends Activity {
             labels.add(failedNative[i]?"Réessayer le flux configuré":"Regarder dans Antenne.tv");
             actions.add(()->playChannel(i));
         }
+        if(OfficialPlayer.available(c.name())){
+            labels.add("Lecteur officiel YouTube (à tester)");actions.add(()->openEmbedded(i));
+        }
         if (installedProvider[i]) {
             labels.add("Ouvrir " + c.service());
             actions.add(() -> {
-                if (!launchPackage(c.appPackage())) reportStatus("Application non installée ou incompatible.");
+                if (!launchOfficial(c)) reportStatus("Application non installée ou incompatible.");
             });
         }
         labels.add("Site officiel — " + c.service());
@@ -1263,17 +1321,6 @@ public final class MainActivity extends Activity {
         if (!c.appPackage().isEmpty()&&!installedProvider[i]) {
             labels.add("Installer " + c.service() + " (Google Play)");
             actions.add(() -> openStore(c.appPackage()));
-        }
-        if(c.number()>0){
-            labels.add(isProviderInstalled(BTV_PACKAGE)?"Ouvrir B.tv (selon abonnement)":"Installer B.tv (Bouygues)");
-            actions.add(this::openBtv);
-        }
-        if (c.molotovBasic()) {
-            labels.add("Molotov — offre de base");
-            actions.add(() -> {
-                if (!launchPackage("tv.molotov.app") && !openUri("market://details?id=tv.molotov.app"))
-                    reportStatus("Appli Molotov non disponible.");
-            });
         }
         labels.add("Configurer un flux autorisé");
         actions.add(() -> configure(i));

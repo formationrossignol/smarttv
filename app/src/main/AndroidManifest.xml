@@ -9,12 +9,11 @@
         <package android:name="tv.arte.plus7"/>
         <package android:name="com.nextinteractive.rmcbfmplay.tv"/>
         <package android:name="com.canal.android.canal"/>
-        <package android:name="tv.molotov.app"/>
-        <package android:name="fr.bouyguestelecom.tv.bbui"/>
     </queries>
     <application android:label="Antenne.tv" android:theme="@style/AppTheme"
         android:banner="@mipmap/tv_banner" android:icon="@mipmap/tv_icon"
         android:allowBackup="false" android:usesCleartextTraffic="false">
+        <activity android:name=".EmbeddedPlayerActivity" android:exported="false" android:screenOrientation="landscape"/>
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

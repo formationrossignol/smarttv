@@ -15,6 +15,10 @@ public final class CatalogTest {
         }
         if (!"TF1+".equals(ChannelCatalog.ALL.get(0).service()) ||
             !"M6+".equals(ChannelCatalog.ALL.get(5).service())) throw new AssertionError("Invalid services");
+        if (!"https://www.tf1.fr/tf1/direct".equals(ChannelCatalog.ALL.get(0).website()) ||
+            !"https://www.m6.fr/m6/direct".equals(ChannelCatalog.ALL.get(5).website()) ||
+            !"https://www.tf1.fr/tf1-series-films/direct".equals(ChannelCatalog.ALL.get(19).website()))
+            throw new AssertionError("Wrong official direct destinations");
         System.out.println("27 catalog entries validated (25 national and 2 bonus)");
     }
 }
