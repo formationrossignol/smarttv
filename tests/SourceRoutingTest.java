@@ -2,7 +2,7 @@ package fr.antenne.poc;
 import java.util.Map;
 public final class SourceRoutingTest {
     private static void check(boolean ok){if(!ok)throw new AssertionError();}
-    public static void main(String[] args){
+    public static void main(String[] args) throws Exception{
         String list="#EXTM3U\n#EXTINF:-1,TF1\nhttps://example.test/a.m3u8\n"
             +"#EXTINF:-1 tvg-name=\"News, France\",France 2\nhttps://example.test/b.MPD?x=1\n"
             +"#EXTINF:-1,M6\nhttp://example.test/not-https.m3u8\n"
@@ -24,8 +24,17 @@ public final class SourceRoutingTest {
         check(SourceRouter.choose(true,false,true,true)==SourceRouter.Route.NATIVE);
         check(SourceRouter.choose(true,true,true,true)==SourceRouter.Route.RETRY);
         check(OfficialPlayer.available("France 24")&&!OfficialPlayer.available("TF1")&&!OfficialPlayer.available("M6"));
-        check(OfficialPlayer.embedUrl().equals("https://www.youtube.com/embed/l8PMl7tUDIE"));
-        check(Source.https(OfficialPlayer.watchUrl()));
+        String testId="Abcdef12345"; // synthetic identifier; no network request
+        java.net.URI channel=java.net.URI.create(OfficialPlayer.CHANNEL);
+        check(OfficialPlayer.embedUrl(testId).equals("https://www.youtube.com/embed/"+testId));
+        check(testId.equals(OfficialPlayer.resolve(channel,u->"/watch?v="+testId)));
+        check(testId.equals(OfficialPlayer.resolve(channel,u->"https://youtu.be/"+testId)));
+        check(OfficialPlayer.resolve(channel,u->"/watch?v=l8PMl7tUDIE")==null);
+        check(OfficialPlayer.resolve(channel,u->"https://evil.example/watch?v="+testId)==null);
+        check(OfficialPlayer.resolve(channel,u->"http://www.youtube.com/watch?v="+testId)==null);
+        check(OfficialPlayer.resolve(channel,u->"/watch?v="+testId+"&v="+testId)==null);
+        check(OfficialPlayer.resolve(channel,u->OfficialPlayer.CHANNEL)==null);
+        check(OfficialPlayer.resolve(channel,u->null)==null);
         Source[] all={sources.get(0),sources.get(1),new Source("France 3",null,null,false)};
         check(SourceRouter.nextNative(all,0,1,new boolean[3])==1);
         check(SourceRouter.nextNative(all,0,-1,new boolean[3])==1);

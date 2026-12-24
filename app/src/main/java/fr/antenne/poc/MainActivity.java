@@ -1307,6 +1307,8 @@ public final class MainActivity extends Activity {
         }
         if(OfficialPlayer.available(c.name())){
             labels.add("Lecteur officiel YouTube (à tester)");actions.add(()->openEmbedded(i));
+            labels.add("Direct YouTube · application externe");
+            actions.add(()->{if(!openUri(OfficialPlayer.CHANNEL))reportStatus("YouTube ou un navigateur compatible est requis.");});
         }
         if (installedProvider[i]) {
             labels.add("Ouvrir " + c.service());

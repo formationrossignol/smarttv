@@ -24,6 +24,10 @@ public final class EmbeddedPlayerActivity extends Activity {
     private WebView web;
     private LinearLayout root;
     private TextView status;
+    private Button retry;
+    private String currentVideo;
+    private int generation;
+    private final java.util.concurrent.ExecutorService network=java.util.concurrent.Executors.newSingleThreadExecutor();
 
     @android.annotation.SuppressLint("SetJavaScriptEnabled") // Official player requires JS; no native bridge.
     @Override public void onCreate(Bundle state){
@@ -42,9 +46,9 @@ public final class EmbeddedPlayerActivity extends Activity {
         status.setTextColor(0xffdfbe82);status.setTextSize(17);status.setPadding(dp(16),0,dp(12),0);
         bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         Button external=new Button(this);external.setText("Ouvrir YouTube");
-        external.setOnClickListener(v->external(OfficialPlayer.watchUrl()));
+        external.setOnClickListener(v->external(OfficialPlayer.CHANNEL));
         bar.addView(external);
-        Button retry=new Button(this);retry.setText("Réessayer");retry.setOnClickListener(v->load());
+        retry=new Button(this);retry.setText("Réessayer");retry.setOnClickListener(v->load());
         bar.addView(retry);
         root.addView(bar,new LinearLayout.LayoutParams(-1,-2));
         setContentView(root);
@@ -64,7 +68,7 @@ public final class EmbeddedPlayerActivity extends Activity {
                     if(!r.isForMainFrame())return false;
                     Uri url=r.getUrl();
                     if("https".equals(url.getScheme())&&"www.youtube.com".equals(url.getHost())
-                        &&("/embed/"+OfficialPlayer.FRANCE24_VIDEO).equals(url.getPath()))return false;
+                        &&currentVideo!=null&&("/embed/"+currentVideo).equals(url.getPath()))return false;
                     if(r.hasGesture()&&"https".equals(url.getScheme()))external(url.toString());
                     return true;
                 }
@@ -83,8 +87,27 @@ public final class EmbeddedPlayerActivity extends Activity {
     }
     private void load(){
         if(web==null)return;
-        status.setText("France 24 · Lecteur officiel YouTube");
-        web.loadUrl(OfficialPlayer.embedUrl(),Collections.singletonMap("Referer","https://"+getPackageName()));
+        if(network.isShutdown())return;
+        int request=++generation;
+        currentVideo=null;
+        web.stopLoading();
+        web.loadUrl("about:blank");
+        status.setText("Recherche du direct officiel…");
+        retry.setEnabled(false);
+        network.execute(()->{
+            String id=OfficialPlayer.resolveLive();
+            runOnUiThread(()->{
+                if(isFinishing()||isDestroyed()||web==null||request!=generation)return;
+                retry.setEnabled(true);
+                if(id==null){
+                    status.setText("Direct non résolu · ouvrir YouTube");
+                    return;
+                }
+                currentVideo=id;
+                status.setText("France 24 · Lecteur officiel YouTube");
+                web.loadUrl(OfficialPlayer.embedUrl(id),Collections.singletonMap("Referer","https://"+getPackageName()));
+            });
+        });
     }
     private void external(String url){
         if(!Source.https(url))return;
@@ -102,7 +125,7 @@ public final class EmbeddedPlayerActivity extends Activity {
         release();
         finish();
     }
-    @Override protected void onDestroy(){release();super.onDestroy();}
+    @Override protected void onDestroy(){++generation;network.shutdownNow();release();super.onDestroy();}
     private void release(){
         if(web==null)return;
         WebView old=web;web=null;

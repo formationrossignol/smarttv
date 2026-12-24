@@ -35,3 +35,7 @@ Validation à faire sur Android TV 16 arm64 et Xiaomi physique :
 6. Tester HLS/DASH/Widevine avec les sources autorisées déjà prévues dans le laboratoire ; aucun échantillon de test ne constitue une chaîne TNT.
 
 Compilation et tests Java ne prouvent pas la lecture sur un appareil. Aucun média n'a été récupéré durant cette étude.
+
+### Retour du test utilisateur — 24 décembre 2026
+
+L'ancien identifiant France 24 indiqué ci-dessus est indisponible ; ne plus l'utiliser. Le lien du direct publié dans la description de la [chaîne officielle France 24 en anglais](https://www.youtube.com/channel/UCQfwfsi5VrQ8yKZ-UWmAEFg) renvoie à https://f24.my/YTliveFR. La version 1.3.1 tente uniquement les redirections publiques depuis la page de direct de la chaîne et ce lien. La destination réelle de ces redirections n'a pas été vérifiée depuis notre environnement, et la résolution peut échouer si YouTube renvoie une page HTML plutôt qu'une redirection. Dans ce cas, ouvrir la page du direct officielle, sans contournement.

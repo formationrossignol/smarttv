@@ -176,3 +176,9 @@ Icône carrée « A. » ivoire et or champagne, avec couches adaptatives pour An
 **État du POC** : 0 flux TNT natifs préconfigurés, 1 lecteur officiel embarqué candidat (France 24), 27 destinations de chaînes. Le playback France 24, le D-pad, les demandes de consentement et les contrôles du lecteur restent à tester sur émulateur et sur Xiaomi TV Stick. L'application n'intègre pas les identifiants des diffuseurs et ne prétend pas disposer de droits sur les manifestes des chaînes.
 
 Étude de sources et critères de validation : [docs/sources-gratuites.md](docs/sources-gratuites.md).
+
+## 1.3.1 — France 24 : correction d'un direct indisponible
+
+Le test utilisateur du 24 décembre a confirmé que le lecteur YouTube s'affichait mais refusait l'ancien identifiant vidéo (« This live stream recording is not available »). Cet identifiant a été exclu.
+
+L'application essaie désormais les redirections HTTP de la [page de direct de la chaîne](https://www.youtube.com/channel/UCCCPCZNChQdGa9EkATeye4g/live) puis du [lien publié par France 24](https://f24.my/YTliveFR), sans charger de manifeste ni analyser de HTML. Seuls les hôtes et destinations attendus sont acceptés, avec limite de redirections et délais réseau. Si aucune URL de vidéo exploitable n'est fournie, elle affiche un état explicite et propose la page du direct officielle en externe. Un identifiant résolu ne prouve pas l'autorisation d'intégration ni la lecture effective : YouTube conserve ses contrôles. Aucun autre identifiant n'est codé en dur.
